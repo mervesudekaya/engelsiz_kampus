@@ -1,0 +1,42 @@
+{
+  "_demo_notu": "BU DOSYA UYDURMA DEMO VERİSİDİR. Gerçek bir kampüsü, gerçek koordinatları veya gerçek erişilebilirlik ölçümlerini temsil etmez. Yalnızca rota motorunu ve testleri denemek içindir; gerçek kullanıcıya yönlendirme için kullanılmamalıdır.",
+  "_senaryolar": {
+    "merdivenli_kisa_yol": "n03 -> n04 (e03): 40 m ama 12 basamak. Rampalı alternatif: n03 -> n08 -> n09 -> n04 (e04, e05, e06): 150 m, merdivensiz.",
+    "kapali_yol": "n05 -> n06 (e11): 30 m'lik kestirme bakım nedeniyle kapalı; rota n03 üzerinden dolaşır.",
+    "ulasilamayan_hedef": "n13 Yeni Laboratuvar Binası: tek bağlantısı (e15) inşaat nedeniyle kapalı.",
+    "tek_yonlu_yol": "n06 -> n12 (e16): yemekhane arkasındaki turnike yalnızca dışarı çıkış yönünde geçilebilir."
+  },
+  "nodes": [
+    {"id": "n01", "name": "Ana Giriş", "type": "entrance", "latitude": 39.90000, "longitude": 32.86000, "landmark": "Turnikelerin solunda güvenlik masası", "isAccessibleEntrance": true},
+    {"id": "n02", "name": "Güvenlik Kavşağı", "type": "junction", "latitude": 39.90050, "longitude": 32.86020, "landmark": "Sağda bayrak direği", "isAccessibleEntrance": false},
+    {"id": "n03", "name": "Merkez Meydan", "type": "junction", "latitude": 39.90120, "longitude": 32.86040, "landmark": "Ortada süs havuzu, su sesi duyulur", "isAccessibleEntrance": false},
+    {"id": "n04", "name": "Mühendislik Fakültesi Girişi", "type": "entrance", "latitude": 39.90150, "longitude": 32.86060, "landmark": "Otomatik kayar kapı", "isAccessibleEntrance": true},
+    {"id": "n05", "name": "Kütüphane Girişi", "type": "entrance", "latitude": 39.90180, "longitude": 32.86000, "landmark": "Girişte iki basamaksız döner kapı", "isAccessibleEntrance": true},
+    {"id": "n06", "name": "Yemekhane Girişi", "type": "entrance", "latitude": 39.90190, "longitude": 32.86030, "landmark": "Kapının önünde paspas", "isAccessibleEntrance": true},
+    {"id": "n07", "name": "Otobüs Durağı", "type": "stop", "latitude": 39.90060, "longitude": 32.86080, "landmark": "Sesli duyuru panosu", "isAccessibleEntrance": false},
+    {"id": "n08", "name": "Rampa Başı", "type": "junction", "latitude": 39.90110, "longitude": 32.86090, "landmark": "Rampanın başında tırabzan başlar", "isAccessibleEntrance": false},
+    {"id": "n09", "name": "Alt Avlu", "type": "junction", "latitude": 39.90140, "longitude": 32.86110, "landmark": null, "isAccessibleEntrance": false},
+    {"id": "n10", "name": "Fen Fakültesi Girişi", "type": "entrance", "latitude": 39.90170, "longitude": 32.86120, "landmark": "Çift kanatlı ağır kapı", "isAccessibleEntrance": false},
+    {"id": "n11", "name": "Spor Salonu Girişi", "type": "entrance", "latitude": 39.90220, "longitude": 32.86100, "landmark": "Sağda bisiklet parkı", "isAccessibleEntrance": true},
+    {"id": "n12", "name": "Otopark Kavşağı", "type": "junction", "latitude": 39.90140, "longitude": 32.86150, "landmark": "Bariyer sesi duyulur", "isAccessibleEntrance": false},
+    {"id": "n13", "name": "Yeni Laboratuvar Binası Girişi", "type": "entrance", "latitude": 39.90230, "longitude": 32.85980, "landmark": "İnşaat alanı", "isAccessibleEntrance": false}
+  ],
+  "edges": [
+    {"id": "e01", "fromNodeId": "n01", "toNodeId": "n02", "lengthMeters": 60, "stairsCount": 0,  "curbCount": 0, "hasRamp": false, "tactileSurface": "full",    "slope": "flat",  "hasVehicleCrossing": false, "isClosed": false, "isBidirectional": true},
+    {"id": "e02", "fromNodeId": "n02", "toNodeId": "n03", "lengthMeters": 80, "stairsCount": 0,  "curbCount": 1, "hasRamp": false, "tactileSurface": "full",    "slope": "flat",  "hasVehicleCrossing": false, "isClosed": false, "isBidirectional": true},
+    {"id": "e03", "fromNodeId": "n03", "toNodeId": "n04", "lengthMeters": 40, "stairsCount": 12, "curbCount": 0, "hasRamp": false, "tactileSurface": "full",    "slope": "flat",  "hasVehicleCrossing": false, "isClosed": false, "isBidirectional": true},
+    {"id": "e04", "fromNodeId": "n03", "toNodeId": "n08", "lengthMeters": 50, "stairsCount": 0,  "curbCount": 0, "hasRamp": false, "tactileSurface": "full",    "slope": "flat",  "hasVehicleCrossing": false, "isClosed": false, "isBidirectional": true},
+    {"id": "e05", "fromNodeId": "n08", "toNodeId": "n09", "lengthMeters": 70, "stairsCount": 0,  "curbCount": 0, "hasRamp": true,  "tactileSurface": "full",    "slope": "mild",  "hasVehicleCrossing": false, "isClosed": false, "isBidirectional": true},
+    {"id": "e06", "fromNodeId": "n09", "toNodeId": "n04", "lengthMeters": 30, "stairsCount": 0,  "curbCount": 0, "hasRamp": false, "tactileSurface": "full",    "slope": "flat",  "hasVehicleCrossing": false, "isClosed": false, "isBidirectional": true},
+    {"id": "e07", "fromNodeId": "n03", "toNodeId": "n05", "lengthMeters": 70, "stairsCount": 0,  "curbCount": 0, "hasRamp": false, "tactileSurface": "full",    "slope": "flat",  "hasVehicleCrossing": false, "isClosed": false, "isBidirectional": true},
+    {"id": "e08", "fromNodeId": "n03", "toNodeId": "n06", "lengthMeters": 90, "stairsCount": 0,  "curbCount": 2, "hasRamp": false, "tactileSurface": "broken",  "slope": "flat",  "hasVehicleCrossing": false, "isClosed": false, "isBidirectional": true},
+    {"id": "e09", "fromNodeId": "n02", "toNodeId": "n07", "lengthMeters": 50, "stairsCount": 0,  "curbCount": 1, "hasRamp": false, "tactileSurface": "full",    "slope": "flat",  "hasVehicleCrossing": true,  "isClosed": false, "isBidirectional": true},
+    {"id": "e10", "fromNodeId": "n07", "toNodeId": "n12", "lengthMeters": 60, "stairsCount": 0,  "curbCount": 0, "hasRamp": false, "tactileSurface": "none",    "slope": "flat",  "hasVehicleCrossing": true,  "isClosed": false, "isBidirectional": true},
+    {"id": "e11", "fromNodeId": "n05", "toNodeId": "n06", "lengthMeters": 30, "stairsCount": 0,  "curbCount": 0, "hasRamp": false, "tactileSurface": "full",    "slope": "flat",  "hasVehicleCrossing": false, "isClosed": true,  "isBidirectional": true},
+    {"id": "e12", "fromNodeId": "n12", "toNodeId": "n11", "lengthMeters": 80, "stairsCount": 0,  "curbCount": 0, "hasRamp": false, "tactileSurface": "unknown", "slope": "steep", "hasVehicleCrossing": false, "isClosed": false, "isBidirectional": true},
+    {"id": "e13", "fromNodeId": "n04", "toNodeId": "n10", "lengthMeters": 45, "stairsCount": 3,  "curbCount": 0, "hasRamp": false, "tactileSurface": "none",    "slope": "flat",  "hasVehicleCrossing": false, "isClosed": false, "isBidirectional": true},
+    {"id": "e14", "fromNodeId": "n09", "toNodeId": "n10", "lengthMeters": 100, "stairsCount": 0, "curbCount": 0, "hasRamp": true,  "tactileSurface": "unknown", "slope": "mild",  "hasVehicleCrossing": false, "isClosed": false, "isBidirectional": true},
+    {"id": "e15", "fromNodeId": "n05", "toNodeId": "n13", "lengthMeters": 55, "stairsCount": 0,  "curbCount": 0, "hasRamp": false, "tactileSurface": "none",    "slope": "flat",  "hasVehicleCrossing": false, "isClosed": true,  "isBidirectional": true},
+    {"id": "e16", "fromNodeId": "n06", "toNodeId": "n12", "lengthMeters": 35, "stairsCount": 0,  "curbCount": 0, "hasRamp": false, "tactileSurface": "none",    "slope": "flat",  "hasVehicleCrossing": false, "isClosed": false, "isBidirectional": false}
+  ]
+}
