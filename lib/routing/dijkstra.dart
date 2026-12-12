@@ -126,7 +126,8 @@ RouteResult findRoute(
       startId: startId,
       targetId: targetId,
       failureReason: RouteFailureReason.noPath,
-      failureMessage: '$startName noktasından $targetName noktasına '
+      failureMessage:
+          '$startName noktasından $targetName noktasına '
           'kullanılabilir bir yol yok.'
           '${details.isEmpty ? '' : ' (${details.join('; ')})'}',
     );

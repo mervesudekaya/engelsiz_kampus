@@ -7,15 +7,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'test_helpers.dart';
 
 void main() {
-  final g = graph(['A', 'B', 'C'], [
-    edge('kisa', 'A', 'C', 40,
+  final g = graph(
+    ['A', 'B', 'C'],
+    [
+      edge(
+        'kisa',
+        'A',
+        'C',
+        40,
         stairs: 4,
         curbs: 1,
         vehicleCrossing: true,
-        tactile: TactileSurface.broken),
-    edge('ab', 'A', 'B', 60),
-    edge('bc', 'B', 'C', 60),
-  ]);
+        tactile: TactileSurface.broken,
+      ),
+      edge('ab', 'A', 'B', 60),
+      edge('bc', 'B', 'C', 60),
+    ],
+  );
 
   test('iki rota engel sayılarıyla karşılaştırılır', () {
     final shortest = findRoute(g, 'A', 'C', shortestCost);

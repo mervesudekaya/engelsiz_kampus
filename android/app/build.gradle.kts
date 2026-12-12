@@ -47,3 +47,10 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// Firebase yapılandırması (google-services.json) depoda tutulmaz; dosya
+// yoksa eklenti uygulanmaz, derleme bozulmaz ve uygulama demo modunda açılır.
+// Kurulum için README'deki "Firebase kurulumu" bölümüne bakın.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}

@@ -31,7 +31,9 @@ class GraphValidator {
     if (rawNodes is! List || rawEdges is! List) {
       return [
         const ValidationIssue(
-            IssueType.missingField, '"nodes" ve "edges" liste olmalı.'),
+          IssueType.missingField,
+          '"nodes" ve "edges" liste olmalı.',
+        ),
       ];
     }
 
@@ -41,18 +43,27 @@ class GraphValidator {
       final node = raw as Map<String, dynamic>;
       final id = node['id'];
       if (id is! String || id.isEmpty) {
-        issues.add(ValidationIssue(
-            IssueType.missingField, 'id alanı olmayan düğüm: $node'));
+        issues.add(
+          ValidationIssue(
+            IssueType.missingField,
+            'id alanı olmayan düğüm: $node',
+          ),
+        );
         continue;
       }
       if (!nodeIds.add(id)) {
         issues.add(
-            ValidationIssue(IssueType.duplicateId, 'Tekrarlanan düğüm id: $id'));
+          ValidationIssue(IssueType.duplicateId, 'Tekrarlanan düğüm id: $id'),
+        );
       }
       for (final field in ['name', 'latitude', 'longitude']) {
         if (node[field] == null) {
-          issues.add(ValidationIssue(
-              IssueType.missingField, 'Düğüm $id: "$field" alanı eksik.'));
+          issues.add(
+            ValidationIssue(
+              IssueType.missingField,
+              'Düğüm $id: "$field" alanı eksik.',
+            ),
+          );
         }
       }
       _checkEnum(issues, 'Düğüm $id', 'type', node['type'], NodeType.values);
@@ -67,24 +78,37 @@ class GraphValidator {
       final edge = raw as Map<String, dynamic>;
       final id = edge['id'];
       if (id is! String || id.isEmpty) {
-        issues.add(ValidationIssue(
-            IssueType.missingField, 'id alanı olmayan kenar: $edge'));
+        issues.add(
+          ValidationIssue(
+            IssueType.missingField,
+            'id alanı olmayan kenar: $edge',
+          ),
+        );
         continue;
       }
       if (!edgeIds.add(id)) {
         issues.add(
-            ValidationIssue(IssueType.duplicateId, 'Tekrarlanan kenar id: $id'));
+          ValidationIssue(IssueType.duplicateId, 'Tekrarlanan kenar id: $id'),
+        );
       }
 
       final from = edge['fromNodeId'];
       final to = edge['toNodeId'];
       for (final (field, value) in [('fromNodeId', from), ('toNodeId', to)]) {
         if (value is! String) {
-          issues.add(ValidationIssue(
-              IssueType.missingField, 'Kenar $id: "$field" alanı eksik.'));
+          issues.add(
+            ValidationIssue(
+              IssueType.missingField,
+              'Kenar $id: "$field" alanı eksik.',
+            ),
+          );
         } else if (!nodeIds.contains(value)) {
-          issues.add(ValidationIssue(IssueType.unknownNode,
-              'Kenar $id olmayan bir düğüme bağlanıyor: $value'));
+          issues.add(
+            ValidationIssue(
+              IssueType.unknownNode,
+              'Kenar $id olmayan bir düğüme bağlanıyor: $value',
+            ),
+          );
         }
       }
       if (nodeIds.contains(from) && nodeIds.contains(to)) {
@@ -95,11 +119,19 @@ class GraphValidator {
       for (final field in ['lengthMeters', 'stairsCount', 'curbCount']) {
         final value = edge[field];
         if (value is! num) {
-          issues.add(ValidationIssue(
-              IssueType.missingField, 'Kenar $id: "$field" sayı olmalı.'));
+          issues.add(
+            ValidationIssue(
+              IssueType.missingField,
+              'Kenar $id: "$field" sayı olmalı.',
+            ),
+          );
         } else if (value < 0) {
-          issues.add(ValidationIssue(IssueType.negativeValue,
-              'Kenar $id: "$field" negatif olamaz ($value).'));
+          issues.add(
+            ValidationIssue(
+              IssueType.negativeValue,
+              'Kenar $id: "$field" negatif olamaz ($value).',
+            ),
+          );
         }
       }
       for (final field in [
@@ -109,12 +141,21 @@ class GraphValidator {
         'isBidirectional',
       ]) {
         if (edge[field] is! bool) {
-          issues.add(ValidationIssue(IssueType.missingField,
-              'Kenar $id: "$field" true/false olmalı.'));
+          issues.add(
+            ValidationIssue(
+              IssueType.missingField,
+              'Kenar $id: "$field" true/false olmalı.',
+            ),
+          );
         }
       }
-      _checkEnum(issues, 'Kenar $id', 'tactileSurface', edge['tactileSurface'],
-          TactileSurface.values);
+      _checkEnum(
+        issues,
+        'Kenar $id',
+        'tactileSurface',
+        edge['tactileSurface'],
+        TactileSurface.values,
+      );
       _checkEnum(issues, 'Kenar $id', 'slope', edge['slope'], Slope.values);
     }
 
@@ -124,20 +165,33 @@ class GraphValidator {
       // En büyük bileşen "ana kampüs" sayılır, diğerleri kopuk raporlanır.
       components.sort((a, b) => b.length.compareTo(a.length));
       for (final component in components.skip(1)) {
-        issues.add(ValidationIssue(IssueType.disconnected,
-            'Ana graftan kopuk düğümler: ${component.join(', ')}'));
+        issues.add(
+          ValidationIssue(
+            IssueType.disconnected,
+            'Ana graftan kopuk düğümler: ${component.join(', ')}',
+          ),
+        );
       }
     }
 
     return issues;
   }
 
-  static void _checkEnum(List<ValidationIssue> issues, String owner,
-      String field, Object? value, List<Enum> allowed) {
+  static void _checkEnum(
+    List<ValidationIssue> issues,
+    String owner,
+    String field,
+    Object? value,
+    List<Enum> allowed,
+  ) {
     final names = allowed.map((e) => e.name).toList();
     if (!names.contains(value)) {
-      issues.add(ValidationIssue(IssueType.invalidEnum,
-          '$owner: "$field" geçersiz ($value). İzin verilenler: ${names.join('/')}'));
+      issues.add(
+        ValidationIssue(
+          IssueType.invalidEnum,
+          '$owner: "$field" geçersiz ($value). İzin verilenler: ${names.join('/')}',
+        ),
+      );
     }
   }
 

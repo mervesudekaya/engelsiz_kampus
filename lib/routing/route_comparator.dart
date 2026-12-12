@@ -55,18 +55,27 @@ class RouteComparison {
       second.vehicleCrossings - first.vehicleCrossings;
 
   /// Ekran okuyucuya verilebilecek kısa Türkçe satırlar.
-  List<String> summaryLines(
-      {String firstLabel = 'Birinci rota',
-      String secondLabel = 'İkinci rota'}) {
+  List<String> summaryLines({
+    String firstLabel = 'Birinci rota',
+    String secondLabel = 'İkinci rota',
+  }) {
     String row(String title, num a, num b, String unit) =>
         '$title: $firstLabel $a$unit, $secondLabel $b$unit.';
     return [
-      row('Mesafe', first.distanceMeters.round(), second.distanceMeters.round(),
-          ' metre'),
+      row(
+        'Mesafe',
+        first.distanceMeters.round(),
+        second.distanceMeters.round(),
+        ' metre',
+      ),
       row('Merdiven basamağı', first.stairs, second.stairs, ''),
       row('Bordür', first.curbs, second.curbs, ''),
-      row('Kesintili kılavuz yüzey', first.brokenTactileSegments,
-          second.brokenTactileSegments, ' bölüm'),
+      row(
+        'Kesintili kılavuz yüzey',
+        first.brokenTactileSegments,
+        second.brokenTactileSegments,
+        ' bölüm',
+      ),
       row('Araç geçişi', first.vehicleCrossings, second.vehicleCrossings, ''),
     ];
   }
@@ -81,10 +90,13 @@ RouteComparison compareRoutes(RouteResult first, RouteResult second) {
   }
   if (first.startId != second.startId || first.targetId != second.targetId) {
     throw ArgumentError(
-        'Rotaların başlangıç ve hedefi aynı olmalı: '
-        '${first.startId}->${first.targetId} / '
-        '${second.startId}->${second.targetId}');
+      'Rotaların başlangıç ve hedefi aynı olmalı: '
+      '${first.startId}->${first.targetId} / '
+      '${second.startId}->${second.targetId}',
+    );
   }
   return RouteComparison(
-      RouteStats.fromRoute(first), RouteStats.fromRoute(second));
+    RouteStats.fromRoute(first),
+    RouteStats.fromRoute(second),
+  );
 }

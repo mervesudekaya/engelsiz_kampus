@@ -14,7 +14,7 @@ class CampusGraph {
   final Map<String, List<CampusEdge>> _outgoing = {};
 
   CampusGraph({required List<CampusNode> nodes, required this.edges})
-      : nodes = {for (final node in nodes) node.id: node} {
+    : nodes = {for (final node in nodes) node.id: node} {
     for (final edge in edges) {
       _outgoing.putIfAbsent(edge.fromNodeId, () => []).add(edge);
       if (edge.isBidirectional) {
@@ -36,5 +36,18 @@ class CampusGraph {
     );
   }
 
-  List<CampusEdge> outgoingEdges(String nodeId) => _outgoing[nodeId] ?? const [];
+  /// [edgeId] kenarı kapatılmış yeni bir graf (bu graf değişmez).
+  CampusGraph withEdgeClosed(String edgeId) => withEdgesClosed({edgeId});
+
+  /// [edgeIds] kenarları kapatılmış yeni bir graf (bu graf değişmez).
+  CampusGraph withEdgesClosed(Set<String> edgeIds) => CampusGraph(
+    nodes: nodes.values.toList(),
+    edges: [
+      for (final e in edges)
+        edgeIds.contains(e.id) ? e.copyWith(isClosed: true) : e,
+    ],
+  );
+
+  List<CampusEdge> outgoingEdges(String nodeId) =>
+      _outgoing[nodeId] ?? const [];
 }

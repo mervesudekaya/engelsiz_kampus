@@ -37,7 +37,9 @@ void main() {
 
   test('tek yönlü turnike: yemekhaneden otoparka var, tersi dolaşır', () {
     expect(findRoute(g, 'n06', 'n12', shortestCost).nodeIds, ['n06', 'n12']);
-    expect(findRoute(g, 'n12', 'n06', shortestCost).nodeIds.length,
-        greaterThan(2));
+    expect(
+      findRoute(g, 'n12', 'n06', shortestCost).nodeIds.length,
+      greaterThan(2),
+    );
   });
 }

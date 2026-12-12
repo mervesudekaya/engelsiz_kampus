@@ -24,6 +24,17 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Engelsiz Kampüs, sesli navigasyonda sıradaki noktaya ne kadar yaklaştığınızı ve rotadan çıkıp çıkmadığınızı anlamak için konumunuzu kullanır. Navigasyon ekran kilitliyken de sesle sürer. Konumunuz yalnızca yardım istediğinizde ve onay verirseniz size yardım eden gönüllüyle paylaşılır.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Gitmek istediğiniz yeri sesle söyleyebilmeniz için mikrofon kullanılır.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Sesle söylediğiniz hedefi anlamak için konuşma tanıma kullanılır.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>audio</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

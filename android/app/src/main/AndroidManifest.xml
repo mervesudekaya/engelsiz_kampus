@@ -1,4 +1,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Aktif navigasyon için konum: yalnızca uygulama açıkken (ön planda). -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Ekran kilitliyken navigasyonun sürmesi: konum dinlenirken kalıcı
+         bildirimli ön plan hizmeti (geolocator). "Her zaman" konum izni
+         (ACCESS_BACKGROUND_LOCATION) istenmez. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- "Nereye gitmek istiyorsun?": hedefi sesle söyleme. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Dönüş, sapma ve varış titreşimleri. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <application
         android:label="engelsiz_kampus"
         android:name="${applicationName}"
@@ -37,6 +51,14 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- flutter_tts: Android 11+ cihazda yüklü ses motorlarını bulabilmek için. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!-- speech_to_text: Android 11+ cihazda konuşma tanıma hizmetini bulmak için. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

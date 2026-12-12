@@ -52,14 +52,31 @@ class CampusEdge {
       stairsCount: json['stairsCount'] as int,
       curbCount: json['curbCount'] as int,
       hasRamp: json['hasRamp'] as bool,
-      tactileSurface:
-          TactileSurface.values.byName(json['tactileSurface'] as String),
+      tactileSurface: TactileSurface.values.byName(
+        json['tactileSurface'] as String,
+      ),
       slope: Slope.values.byName(json['slope'] as String),
       hasVehicleCrossing: json['hasVehicleCrossing'] as bool,
       isClosed: json['isClosed'] as bool,
       isBidirectional: json['isBidirectional'] as bool,
     );
   }
+
+  /// Aynı kenarın kapalı/açık hali (ör. simülasyonda "yol kapat").
+  CampusEdge copyWith({bool? isClosed}) => CampusEdge(
+    id: id,
+    fromNodeId: fromNodeId,
+    toNodeId: toNodeId,
+    lengthMeters: lengthMeters,
+    stairsCount: stairsCount,
+    curbCount: curbCount,
+    hasRamp: hasRamp,
+    tactileSurface: tactileSurface,
+    slope: slope,
+    hasVehicleCrossing: hasVehicleCrossing,
+    isClosed: isClosed ?? this.isClosed,
+    isBidirectional: isBidirectional,
+  );
 
   @override
   String toString() => 'CampusEdge($id: $fromNodeId -> $toNodeId)';

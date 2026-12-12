@@ -1,0 +1,251 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../local/local_store.dart';
+import '../models/help_request.dart';
+
+enum AcceptOutcome {
+  accepted,
+
+  /// Başka bir gönüllü daha önce kabul etti ya da talep kapandı.
+  alreadyTaken,
+  notFound,
+}
+
+/// Gönüllü yardım talepleri.
+abstract class HelpService {
+  String newId();
+
+  Future<void> create(HelpRequest request);
+  Stream<HelpRequest?> watch(String id);
+
+  /// Gönüllü: açık talepler (yalnızca yaklaşık bölge içerir).
+  Stream<List<HelpRequest>> watchOpen();
+
+  /// Gönüllü: kendi kabul ettiği, sürmekte olan talepler.
+  Stream<List<HelpRequest>> watchAcceptedBy(String volunteerUid);
+
+  /// Talebi kabul eder. İki gönüllü aynı anda basarsa yalnızca biri
+  /// kabul eder (Firestore transaction + kural).
+  ///
+  /// [volunteerName] gönüllünün yalnızca adı, [etaMinutes] gönüllünün
+  /// konumundan tahmini varış süresi; ikisi de talep sahibine söylenir.
+  Future<AcceptOutcome> accept(
+    String requestId,
+    String volunteerUid, {
+    String? volunteerName,
+    int? etaMinutes,
+  });
+
+  /// Talebi bitirir (tamamlandı / iptal / süresi doldu) ve kesin konum
+  /// belgesini siler.
+  Future<void> finish(String requestId, HelpStatus status);
+
+  /// Talep sahibi: kesin konumunu kabul eden gönüllüyle paylaşır.
+  Future<void> shareLocation(HelpLocation location);
+  Stream<HelpLocation?> watchLocation(String requestId);
+}
+
+List<HelpRequest> _byDate(Iterable<HelpRequest> items) =>
+    items.toList()..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+
+class FirebaseHelpService implements HelpService {
+  final FirebaseFirestore _db;
+  final DateTime Function() _now;
+
+  FirebaseHelpService(this._db, {DateTime Function()? now})
+    : _now = now ?? DateTime.now;
+
+  CollectionReference<Map<String, dynamic>> get _requests =>
+      _db.collection('help_requests');
+  CollectionReference<Map<String, dynamic>> get _locations =>
+      _db.collection('help_locations');
+
+  @override
+  String newId() => _requests.doc().id;
+
+  @override
+  Future<void> create(HelpRequest request) =>
+      _requests.doc(request.id).set(request.toFirestore());
+
+  @override
+  Stream<HelpRequest?> watch(String id) => _requests
+      .doc(id)
+      .snapshots()
+      .map((s) => s.exists ? HelpRequest.fromFirestore(s.id, s.data()!) : null);
+
+  @override
+  Stream<List<HelpRequest>> watchOpen() => _requests
+      .where('status', isEqualTo: HelpStatus.open.name)
+      .snapshots()
+      .map(
+        (s) => _byDate(
+          s.docs.map((d) => HelpRequest.fromFirestore(d.id, d.data())),
+        ),
+      );
+
+  @override
+  Stream<List<HelpRequest>> watchAcceptedBy(String volunteerUid) => _requests
+      .where('acceptedBy', isEqualTo: volunteerUid)
+      .snapshots()
+      .map(
+        (s) => _byDate(
+          s.docs
+              .map((d) => HelpRequest.fromFirestore(d.id, d.data()))
+              .where((r) => r.status == HelpStatus.accepted),
+        ),
+      );
+
+  @override
+  Future<AcceptOutcome> accept(
+    String requestId,
+    String volunteerUid, {
+    String? volunteerName,
+    int? etaMinutes,
+  }) async {
+    final ref = _requests.doc(requestId);
+    try {
+      return await _db.runTransaction((tx) async {
+        final snap = await tx.get(ref);
+        if (!snap.exists) return AcceptOutcome.notFound;
+        final request = HelpRequest.fromFirestore(snap.id, snap.data()!);
+        if (request.status != HelpStatus.open) {
+          return AcceptOutcome.alreadyTaken;
+        }
+        tx.update(ref, {
+          'status': HelpStatus.accepted.name,
+          'acceptedBy': volunteerUid,
+          'acceptedAt': _now(),
+          'volunteerName': ?volunteerName,
+          'etaMinutes': ?etaMinutes,
+        });
+        return AcceptOutcome.accepted;
+      });
+    } on FirebaseException catch (e) {
+      // Kural "status == open" şartını sağlamayan güncellemeyi reddeder.
+      if (e.code == 'permission-denied' || e.code == 'aborted') {
+        return AcceptOutcome.alreadyTaken;
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> finish(String requestId, HelpStatus status) async {
+    assert(status.isFinished);
+    final batch = _db.batch()
+      ..update(_requests.doc(requestId), {
+        'status': status.name,
+        'closedAt': _now(),
+      })
+      ..delete(_locations.doc(requestId));
+    await batch.commit();
+  }
+
+  @override
+  Future<void> shareLocation(HelpLocation location) =>
+      _locations.doc(location.requestId).set(location.toFirestore());
+
+  @override
+  Stream<HelpLocation?> watchLocation(String requestId) => _locations
+      .doc(requestId)
+      .snapshots()
+      .map(
+        (s) => s.exists ? HelpLocation.fromFirestore(s.id, s.data()!) : null,
+      );
+}
+
+/// Demo modu: talepler yalnızca bu telefonun belleğindedir; hiçbir
+/// gönüllüye bildirim gitmez. firestore.rules'taki temel kuralları taklit
+/// eder (kabul yalnızca açık talepte, kendi talebini kabul edemez).
+class LocalHelpService implements HelpService {
+  final LocalCollection<HelpRequest> requests;
+  final LocalCollection<HelpLocation> locations;
+  final DateTime Function() _now;
+
+  LocalHelpService({
+    required this.requests,
+    required this.locations,
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
+
+  @override
+  String newId() => randomId();
+
+  @override
+  Future<void> create(HelpRequest request) async =>
+      requests.put(request.id, request);
+
+  @override
+  Stream<HelpRequest?> watch(String id) => requests.watch((m) => m[id]);
+
+  @override
+  Stream<List<HelpRequest>> watchOpen() => requests.watch(
+    (m) => _byDate(m.values.where((r) => r.status == HelpStatus.open)),
+  );
+
+  @override
+  Stream<List<HelpRequest>> watchAcceptedBy(String volunteerUid) =>
+      requests.watch(
+        (m) => _byDate(
+          m.values.where(
+            (r) =>
+                r.acceptedBy == volunteerUid && r.status == HelpStatus.accepted,
+          ),
+        ),
+      );
+
+  @override
+  Future<AcceptOutcome> accept(
+    String requestId,
+    String volunteerUid, {
+    String? volunteerName,
+    int? etaMinutes,
+  }) async {
+    final request = requests[requestId];
+    if (request == null) return AcceptOutcome.notFound;
+    if (request.status != HelpStatus.open ||
+        request.requesterUid == volunteerUid) {
+      return AcceptOutcome.alreadyTaken;
+    }
+    requests.put(
+      requestId,
+      request.copyWith(
+        status: HelpStatus.accepted,
+        acceptedBy: volunteerUid,
+        acceptedAt: _now(),
+        volunteerName: volunteerName,
+        etaMinutes: etaMinutes,
+      ),
+    );
+    return AcceptOutcome.accepted;
+  }
+
+  @override
+  Future<void> finish(String requestId, HelpStatus status) async {
+    final request = requests[requestId];
+    if (request != null) {
+      requests.put(
+        requestId,
+        request.copyWith(status: status, closedAt: _now()),
+      );
+    }
+    locations.remove(requestId);
+  }
+
+  @override
+  Future<void> shareLocation(HelpLocation location) async {
+    final request = requests[location.requestId];
+    if (request == null ||
+        request.status != HelpStatus.accepted ||
+        request.acceptedBy != location.volunteerUid) {
+      throw StateError('Konum yalnızca kabul edilmiş talepte paylaşılır.');
+    }
+    locations.put(location.requestId, location);
+  }
+
+  @override
+  Stream<HelpLocation?> watchLocation(String requestId) =>
+      locations.watch((m) => m[requestId]);
+}

@@ -1,0 +1,266 @@
+rules_version = '2';
+
+// Engelsiz Kampüs - Firestore güvenlik kuralları.
+//
+// İlkeler:
+// - Roller users/{uid}.role alanındadır ve hiçbir istemci (yönetici dahil)
+//   bu alanı yazamaz; roller Firebase konsolundan / Admin SDK ile verilir.
+// - Kullanıcı bildirimi "pending" olarak kaydedilir; yalnızca yönetici
+//   onaylayabilir ve active_obstacles'a yazabilir.
+// - Gönüllüler talepte yalnızca yaklaşık bölgeyi görür. Kesin konum
+//   help_locations'tadır ve yalnızca talep sahibi ile kabul eden gönüllü
+//   okuyabilir.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Yardımcılar ----------
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function userPath(userId) {
+      return /databases/$(database)/documents/users/$(userId);
+    }
+
+    // Belgesi olmayan kullanıcı standart kullanıcıdır.
+    function role() {
+      return exists(userPath(uid())) ? get(userPath(uid())).data.role : 'user';
+    }
+
+    function isAdmin() {
+      return signedIn() && role() == 'admin';
+    }
+
+    function isVolunteer() {
+      return signedIn() && role() in ['volunteer', 'admin'];
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    // Güncellemede yalnızca bu alanlar değişmiş mi?
+    function onlyChanges(fields) {
+      return incoming().diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    function optionalString(data, field, maxLength) {
+      return !(field in data) || data[field] == null
+        || (data[field] is string && data[field].size() <= maxLength);
+    }
+
+    function optionalNumber(data, field) {
+      return !(field in data) || data[field] == null || data[field] is number;
+    }
+
+    // ---------- users ----------
+
+    match /users/{userId} {
+      allow read: if signedIn() && (uid() == userId || isAdmin());
+
+      // Kendi belgesini yalnızca standart kullanıcı rolüyle oluşturabilir.
+      allow create: if signedIn() && uid() == userId
+        && incoming().role == 'user'
+        && incoming().keys().hasOnly(
+             ['role', 'displayName', 'isAvailable', 'pushId', 'createdAt', 'updatedAt'])
+        && optionalString(incoming(), 'displayName', 80);
+
+      // Rol alanı HİÇBİR istemci tarafından değiştirilemez.
+      allow update: if signedIn() && uid() == userId
+        && onlyChanges(['displayName', 'isAvailable', 'pushId', 'updatedAt'])
+        && optionalString(incoming(), 'displayName', 80)
+        && optionalString(incoming(), 'pushId', 400)
+        && (!('isAvailable' in incoming()) || incoming().isAvailable is bool);
+
+      allow delete: if false;
+    }
+
+    // ---------- volunteer_presence (müsait gönüllü sayacı) ----------
+    //
+    // users/ belgeleri başkalarına kapalı olduğu için "kaç gönüllü müsait?"
+    // sorusu buradan cevaplanır. Belge yalnızca müsaitlik ve zaman taşır;
+    // ad, konum veya iletişim bilgisi YOKTUR.
+
+    match /volunteer_presence/{userId} {
+      allow read: if signedIn();
+      allow create, update: if isVolunteer() && uid() == userId
+        && incoming().keys().hasOnly(['available', 'updatedAt'])
+        && incoming().available is bool
+        && incoming().updatedAt is timestamp;
+      allow delete: if false;
+    }
+
+    // ---------- reports (engel bildirimleri) ----------
+
+    function reportCategories() {
+      return ['roadClosure', 'excavation', 'parkedVehicle', 'damagedSidewalk',
+              'blockedTactile', 'unusableRamp', 'other'];
+    }
+
+    function validNewReport(data) {
+      return data.keys().hasOnly(['reporterUid', 'category', 'description',
+               'latitude', 'longitude', 'accuracyMeters', 'edgeId', 'edgeLabel',
+               'distanceToEdgeMeters', 'status', 'createdAt'])
+        && data.reporterUid == uid()
+        && data.status == 'pending'
+        && data.category in reportCategories()
+        && data.createdAt is timestamp
+        && optionalString(data, 'description', 500)
+        && optionalString(data, 'edgeId', 100)
+        && optionalString(data, 'edgeLabel', 200)
+        && optionalNumber(data, 'latitude')
+        && optionalNumber(data, 'longitude')
+        && optionalNumber(data, 'accuracyMeters')
+        && optionalNumber(data, 'distanceToEdgeMeters');
+    }
+
+    match /reports/{reportId} {
+      allow create: if signedIn() && validNewReport(incoming());
+
+      // Bildirimi gönderen kendi bildirimini, yönetici hepsini okur.
+      // Olmayan belgeyi okumak (yeniden gönderimde "ulaştı mı?" kontrolü)
+      // serbesttir; bir şey açığa çıkarmaz.
+      allow read: if signedIn()
+        && (resource == null || resource.data.reporterUid == uid() || isAdmin());
+
+      // Yalnızca yönetici, yalnızca bekleyen bildirimi karara bağlar.
+      allow update: if isAdmin()
+        && resource.data.status == 'pending'
+        && incoming().status in ['approved', 'rejected']
+        && incoming().reviewedBy == uid()
+        && onlyChanges(['status', 'reviewedBy', 'reviewedAt', 'expiresAt', 'closesEdge']);
+
+      allow delete: if false;
+    }
+
+    // ---------- active_obstacles (onaylı, yolu kapatan engeller) ----------
+
+    match /active_obstacles/{obstacleId} {
+      allow read: if signedIn();
+
+      allow create: if isAdmin()
+        && incoming().keys().hasOnly(['edgeId', 'category', 'edgeLabel',
+             'approvedBy', 'createdAt', 'expiresAt', 'active'])
+        && incoming().edgeId is string
+        && incoming().category in reportCategories()
+        && incoming().approvedBy == uid()
+        && incoming().expiresAt is timestamp
+        && incoming().active is bool
+        // Yalnızca onaylanmış bir bildirimden (aynı toplu yazmada) doğar.
+        && getAfter(/databases/$(database)/documents/reports/$(obstacleId)).data.status == 'approved';
+
+      // Yönetici engeli erken kaldırabilir.
+      allow update: if isAdmin() && onlyChanges(['active']) && incoming().active is bool;
+
+      allow delete: if isAdmin();
+    }
+
+    // ---------- help_requests (gönüllü yardım talepleri) ----------
+    // Bu belgelerde kesin konum YOKTUR; yalnızca yaklaşık bölge vardır.
+
+    function helpTypes() {
+      return ['lost', 'guidance', 'findEntrance', 'obstacle', 'other'];
+    }
+
+    match /help_requests/{requestId} {
+      allow create: if signedIn()
+        && incoming().keys().hasOnly(['requesterUid', 'type', 'note', 'status',
+             'areaLabel', 'approxLatitude', 'approxLongitude', 'createdAt', 'acceptedBy'])
+        && incoming().requesterUid == uid()
+        && incoming().status == 'open'
+        && (!('acceptedBy' in incoming()) || incoming().acceptedBy == null)
+        && incoming().type in helpTypes()
+        && incoming().createdAt is timestamp
+        && incoming().areaLabel is string && incoming().areaLabel.size() <= 120
+        && optionalString(incoming(), 'note', 300)
+        && optionalNumber(incoming(), 'approxLatitude')
+        && optionalNumber(incoming(), 'approxLongitude');
+
+      // Talep sahibi ve kabul eden gönüllü kendi talebini; gönüllüler yalnızca
+      // açık talepleri; yönetici hepsini okur.
+      allow read: if signedIn() && (
+        resource.data.requesterUid == uid()
+        || resource.data.acceptedBy == uid()
+        || (isVolunteer() && resource.data.status == 'open')
+        || isAdmin());
+
+      allow update: if signedIn() && (
+        // 1) Gönüllü açık talebi kabul eder. Talep zaten kabul edildiyse
+        //    (status != open) reddedilir: iki gönüllü aynı talebi alamaz.
+        (isVolunteer()
+          && resource.data.status == 'open'
+          && resource.data.requesterUid != uid()
+          && incoming().status == 'accepted'
+          && incoming().acceptedBy == uid()
+          && incoming().acceptedAt is timestamp
+          // Gönüllünün yalnızca adı ve tahmini varış süresi (isteğe bağlı).
+          && optionalString(incoming(), 'volunteerName', 40)
+          && (!('etaMinutes' in incoming())
+              || (incoming().etaMinutes is int
+                  && incoming().etaMinutes >= 1
+                  && incoming().etaMinutes <= 120))
+          && onlyChanges(['status', 'acceptedBy', 'acceptedAt',
+               'volunteerName', 'etaMinutes']))
+        // 2) Talep sahibi iptal eder, tamamlar ya da süresi doldu der.
+        || (resource.data.requesterUid == uid()
+          && resource.data.status in ['open', 'accepted']
+          && incoming().status in ['cancelled', 'completed', 'expired']
+          && onlyChanges(['status', 'closedAt']))
+        // 3) Kabul eden gönüllü tamamlar ya da bırakır.
+        || (resource.data.acceptedBy == uid()
+          && resource.data.status == 'accepted'
+          && incoming().status in ['completed', 'cancelled']
+          && onlyChanges(['status', 'closedAt']))
+      );
+
+      allow delete: if false;
+    }
+
+    // ---------- help_locations (kesin konum) ----------
+    // Yalnızca talep sahibi ve talebi kabul eden gönüllü okuyabilir.
+
+    function helpRequest(requestId) {
+      return get(/databases/$(database)/documents/help_requests/$(requestId)).data;
+    }
+
+    match /help_locations/{requestId} {
+      // Henüz yazılmamış belgeyi dinlemek serbesttir (gönüllü, konum
+      // paylaşılmadan önce dinlemeye başlar); içerik yoktur.
+      allow read: if signedIn() && (
+        resource == null
+        || resource.data.requesterUid == uid()
+        || resource.data.volunteerUid == uid());
+
+      // Yalnızca talep sahibi, yalnızca talep kabul edildiyse ve yalnızca
+      // kabul eden gönüllüye açık olacak şekilde yazar.
+      allow create, update: if signedIn()
+        && incoming().keys().hasOnly(['requesterUid', 'volunteerUid', 'latitude',
+             'longitude', 'accuracyMeters', 'updatedAt'])
+        && incoming().requesterUid == uid()
+        && helpRequest(requestId).requesterUid == uid()
+        && helpRequest(requestId).status == 'accepted'
+        && incoming().volunteerUid == helpRequest(requestId).acceptedBy
+        && incoming().latitude is number
+        && incoming().longitude is number
+        && optionalNumber(incoming(), 'accuracyMeters')
+        && incoming().updatedAt is timestamp;
+
+      // Yardım bitince / iptalde iki taraf da silebilir. Olmayan belgeyi
+      // silmek zararsızdır (bitirme işlemi her zaman silmeyi dener).
+      allow delete: if signedIn() && (
+        resource == null
+        || resource.data.requesterUid == uid()
+        || resource.data.volunteerUid == uid());
+    }
+
+    // Diğer her şey kapalı.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
