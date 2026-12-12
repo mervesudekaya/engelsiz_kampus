@@ -67,7 +67,7 @@ class _VoiceDestinationScreenState
       case RecognizerUnavailable():
         _toList('Mikrofon kullanılamıyor. Hedef listesini açıyorum.');
       case NothingHeard():
-        _toList('Sizi duyamadım. Hedef listesini açıyorum.');
+        _toList('Seni duyamadım. Hedef listesini açıyorum.');
       case Heard(:final text):
         final graph = ref.read(campusGraphProvider).requireValue;
         final matches = matchDestinations(

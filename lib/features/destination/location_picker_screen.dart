@@ -217,7 +217,10 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
         ),
         const SizedBox(height: 12),
       ],
+      // Liste açılınca odak başlıkta kalır, klavye kendiliğinden açılmaz:
+      // ekran okuyucu önce sayfanın amacını okur.
       TextField(
+        autofocus: false,
         controller: _searchController,
         onChanged: (value) => setState(() => _query = value),
         textInputAction: TextInputAction.search,
@@ -229,7 +232,9 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
             horizontal: 12,
             vertical: 20,
           ),
-          labelText: 'Konum ara',
+          labelText: _pickingTarget
+              ? 'Hedef adı yazarak ara'
+              : 'Yer adı yazarak ara',
           hintText: 'Örneğin: kütüphane',
           prefixIcon: const Icon(Icons.search),
           suffixIcon: _query.isEmpty

@@ -101,6 +101,10 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen> {
             child: clampLargeText(
               child: Text(
                 status,
+                // Büyük yazıda üst satır sabit durduğu için en fazla iki
+                // satır görünür; ekran okuyucu yine metnin tamamını okur.
+                maxLines: large ? 2 : null,
+                overflow: large ? TextOverflow.ellipsis : null,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -162,6 +166,9 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen> {
 
     // Düğmeler ekranın geri kalanını eşit paylaşır; sığmazlarsa (kısa
     // ekran, büyük yazı) ekran kaydırılır.
+    // Büyük yazıda üst satır (durum + Ayarlar) kaydırma alanının dışında,
+    // üstte sabit kalır: böylece ekran okuyucu Ayarlar'ı alttaki sabit
+    // Yardım İste'den de sonra, en son okur.
     final scroll = LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpace.s2),
@@ -176,8 +183,7 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                header,
-                const SizedBox(height: AppSpace.s2),
+                if (!large) ...[header, const SizedBox(height: AppSpace.s2)],
                 Expanded(child: column(true)),
               ],
             ),
@@ -192,7 +198,21 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen> {
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: scroll),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.s2,
+                      AppSpace.s1,
+                      AppSpace.s2,
+                      0,
+                    ),
+                    child: header,
+                  ),
+                  Expanded(
+                    child: Semantics(
+                      sortKey: const OrdinalSortKey(1),
+                      child: scroll,
+                    ),
+                  ),
                   Semantics(
                     sortKey: const OrdinalSortKey(1.5),
                     container: true,

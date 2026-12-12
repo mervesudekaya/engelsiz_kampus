@@ -3,6 +3,7 @@ import 'package:engelsiz_kampus/backend/models/help_request.dart';
 import 'package:engelsiz_kampus/core/router/app_routes.dart';
 import 'package:engelsiz_kampus/core/widgets/demo_mode_banner.dart';
 import 'package:engelsiz_kampus/features/report/report_screen.dart';
+import 'package:engelsiz_kampus/features/student/student_home_screen.dart';
 import 'package:engelsiz_kampus/location/geo_utils.dart';
 import 'package:engelsiz_kampus/location/location_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -115,5 +116,55 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Nereye gitmek istiyorsun?'), findsOneWidget);
     expect(find.text('Bina girişleri'), findsOneWidget);
+  });
+
+  testWidgets('hedef listesi: önce başlık okunur, klavye kendiliğinden '
+      'açılmaz; arama etiketi "Hedef adı yazarak ara"', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpApp(tester, size: const Size(400, 1000));
+    await tester.tap(find.text('Listeden Hedef Seç'));
+    await tester.pumpAndSettle();
+    final order = readingOrder(tester);
+    expect(order[1], 'Nereye gitmek istiyorsun?', reason: order.join(' | '));
+    expect(find.text('Hedef adı yazarak ara'), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isFalse);
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.autofocus, isFalse);
+    expect(field.focusNode?.hasFocus ?? false, isFalse);
+    semantics.dispose();
+  });
+
+  group('Ana ekranda Ayarlar en son okunur', () {
+    for (final (name, systemScale, inApp) in [
+      ('normal yazı', 1.0, 1.0),
+      ('en büyük yazı', 2.0, 1.5),
+    ]) {
+      testWidgets(name, (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pumpApp(
+          tester,
+          size: const Size(360, 760),
+          systemTextScale: systemScale,
+          prefs: {'textScale': inApp},
+          location: SimulatedLocationService(initialFix: fixAt(atMainGate)),
+        );
+        final order = readingOrder(tester);
+        expect(
+          order.last,
+          StudentHomeLabels.settings,
+          reason: order.join(' | '),
+        );
+        for (final label in [
+          StudentHomeLabels.where,
+          StudentHomeLabels.pickFromList,
+          StudentHomeLabels.whereAmI,
+          StudentHomeLabels.help,
+          StudentHomeLabels.report,
+        ]) {
+          expect(order, contains(label));
+        }
+        semantics.dispose();
+      });
+    }
   });
 }

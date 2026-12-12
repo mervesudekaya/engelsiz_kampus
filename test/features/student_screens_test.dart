@@ -288,7 +288,7 @@ void main() {
 
     for (final (name, result, spoken) in [
       ('mikrofon izni yoksa', const RecognizerUnavailable(), 'Mikrofon'),
-      ('kullanıcı konuşmazsa', const NothingHeard(), 'Sizi duyamadım'),
+      ('kullanıcı konuşmazsa', const NothingHeard(), 'Seni duyamadım'),
       ('yer bulunamazsa', const Heard('uzay istasyonu'), 'kayıtlı bir yer'),
     ]) {
       testWidgets('$name hedef listesine geçer', (tester) async {
@@ -299,7 +299,7 @@ void main() {
           recognizer: FakeSpeechRecognizer([result]),
         );
         await tap(tester, 'Nereye gitmek istiyorsun?');
-        expect(find.text('Konum ara'), findsOneWidget);
+        expect(find.text('Hedef adı yazarak ara'), findsOneWidget);
         expect(speech.spoken.last, contains(spoken));
         // Geri: ana ekran (ses ekranına dönülmez).
         await tap(tester, 'Geri');
@@ -314,7 +314,7 @@ void main() {
       await tap(tester, 'Nereye gitmek istiyorsun?');
       expect(find.text('Dinliyorum…'), findsOneWidget);
       await tap(tester, 'Listeden Seç');
-      expect(find.text('Konum ara'), findsOneWidget);
+      expect(find.text('Hedef adı yazarak ara'), findsOneWidget);
       expect(recognizer.cancelCount, greaterThan(0));
     });
 
