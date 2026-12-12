@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/app_user.dart';
 import '../stream_utils.dart';
+import 'access_policy.dart';
 
 /// Kullanıcıya gösterilecek Türkçe hata.
 class AuthFailure implements Exception {
@@ -16,8 +17,26 @@ class AuthFailure implements Exception {
   String toString() => message;
 }
 
-/// Oturum. Standart kullanıcı anonim girer (üyelik yok); gönüllü ve
-/// yönetici e-posta ile girer. Rol users/{uid}.role alanından okunur.
+/// Mail ve şifreyi ağa gitmeden denetler: uzantı [kind]'a uygun mu, şifre
+/// boş mu (kayıtta en az 6 karakter mi)?
+void checkCredentials(
+  String email,
+  String password, {
+  required AccountKind kind,
+  bool registering = false,
+}) {
+  final error = emailError(email, kind);
+  if (error != null) throw AuthFailure(error);
+  if (password.isEmpty) throw const AuthFailure(AuthMessages.emptyPassword);
+  if (registering && password.length < 6) {
+    throw const AuthFailure(AuthMessages.shortPassword);
+  }
+}
+
+/// Oturum. Navigasyon, Neredeyim ve Engel Bildir için giriş gerekmez:
+/// uygulama görünmez bir anonim oturumla çalışır. "Yardım İste" öğrenci
+/// maili, gönüllü ve yönetici panelleri ayrıca doğrulanmış mail ve
+/// Firestore'daki rol ister (access_policy.dart).
 abstract class AuthService {
   Stream<AppUser?> watchUser();
   AppUser? get currentUser;
@@ -26,7 +45,23 @@ abstract class AuthService {
   /// oluşturur.
   Future<AppUser?> ensureSignedIn();
 
-  Future<void> signInWithEmail(String email, String password);
+  /// Mail uzantısı [kind]'a uymuyorsa ağa gitmeden [AuthFailure] atar.
+  Future<void> signInWithEmail(
+    String email,
+    String password, {
+    AccountKind kind = AccountKind.any,
+  });
+
+  /// Öğrenci / gönüllü hesabı açar (yalnızca @ogr.kastamonu.edu.tr) ve
+  /// doğrulama maili gönderir. Anonim oturum varsa hesaba bağlanır; daha
+  /// önce gönderilen bildirimler aynı hesapta kalır.
+  Future<void> registerStudent(String email, String password);
+
+  /// Doğrulama mailini yeniden gönderir.
+  Future<void> sendEmailVerification();
+
+  /// Mail doğrulandı mı diye sunucudan yeniden okur.
+  Future<AppUser?> reloadUser();
 
   /// Çıkış yapar ve anonim kullanıcıya döner.
   Future<void> signOut();
@@ -72,24 +107,40 @@ class FirebaseAuthService implements AuthService {
   @override
   AppUser? get currentUser => _current;
 
+  AppUser _toAppUser(User user, Map<String, Object?>? data) {
+    final (role, available, name) = AppUser.fieldsFrom(data);
+    return AppUser(
+      uid: user.uid,
+      role: role,
+      isAnonymous: user.isAnonymous,
+      email: user.email,
+      emailVerified: user.emailVerified,
+      displayName: name ?? user.displayName,
+      isAvailable: available,
+    );
+  }
+
+  /// Oturumdaki kullanıcıyı belgesiyle birlikte okur ve [_current]'ı
+  /// hemen günceller (yönlendirme, akış yayın yapmadan önce de doğru
+  /// kullanıcıyı görsün).
+  Future<AppUser?> _load(User? user) async {
+    if (user == null) return _current = null;
+    final snap = await _userDoc(user.uid).get();
+    return _current = _toAppUser(user, snap.data());
+  }
+
+  // userChanges: giriş / çıkışın yanında reload() sonrası doğrulama
+  // değişikliğini de yayınlar.
   @override
   Stream<AppUser?> watchUser() =>
-      switchMap<User?, AppUser?>(_auth.authStateChanges(), (user) {
+      switchMap<User?, AppUser?>(_auth.userChanges(), (user) {
         if (user == null) {
           _current = null;
           return Stream.value(null);
         }
-        return _userDoc(user.uid).snapshots().map((snap) {
-          final (role, available, name) = AppUser.fieldsFrom(snap.data());
-          return _current = AppUser(
-            uid: user.uid,
-            role: role,
-            isAnonymous: user.isAnonymous,
-            email: user.email,
-            displayName: name ?? user.displayName,
-            isAvailable: available,
-          );
-        });
+        return _userDoc(user.uid)
+            .snapshots()
+            .map((snap) => _current = _toAppUser(user, snap.data()));
       });
 
   Future<void> _ensureUserDoc(User user) async {
@@ -115,31 +166,83 @@ class FirebaseAuthService implements AuthService {
     } on FirebaseAuthException catch (e) {
       throw AuthFailure(_message(e));
     }
-    if (user == null) return null;
-    final snap = await _userDoc(user.uid).get();
-    final (role, available, name) = AppUser.fieldsFrom(snap.data());
-    return _current = AppUser(
-      uid: user.uid,
-      role: role,
-      isAnonymous: user.isAnonymous,
-      email: user.email,
-      displayName: name,
-      isAvailable: available,
-    );
+    return _load(user);
   }
 
   @override
-  Future<void> signInWithEmail(String email, String password) async {
+  Future<void> signInWithEmail(
+    String email,
+    String password, {
+    AccountKind kind = AccountKind.any,
+  }) async {
+    checkCredentials(email, password, kind: kind);
     try {
       final result = await _auth.signInWithEmailAndPassword(
-        email: email.trim(),
+        email: normalizeEmail(email),
         password: password,
       );
       final user = result.user;
       if (user != null) await _ensureUserDoc(user);
+      await _load(user);
     } on FirebaseAuthException catch (e) {
       throw AuthFailure(_message(e));
     }
+  }
+
+  @override
+  Future<void> registerStudent(String email, String password) async {
+    checkCredentials(
+      email,
+      password,
+      kind: AccountKind.student,
+      registering: true,
+    );
+    final credential = EmailAuthProvider.credential(
+      email: normalizeEmail(email),
+      password: password,
+    );
+    try {
+      final current = _auth.currentUser;
+      final user = current != null && current.isAnonymous
+          ? (await current.linkWithCredential(credential)).user
+          : (await _auth.createUserWithEmailAndPassword(
+              email: normalizeEmail(email),
+              password: password,
+            )).user;
+      if (user == null) throw const AuthFailure('Hesap açılamadı.');
+      await _ensureUserDoc(user);
+      await user.sendEmailVerification();
+      await _load(user);
+    } on FirebaseAuthException catch (e) {
+      throw AuthFailure(_message(e));
+    }
+  }
+
+  @override
+  Future<void> sendEmailVerification() async {
+    final user = _auth.currentUser;
+    if (user == null || user.isAnonymous) {
+      throw const AuthFailure('Önce mailinle giriş yap.');
+    }
+    try {
+      await user.sendEmailVerification();
+    } on FirebaseAuthException catch (e) {
+      throw AuthFailure(_message(e));
+    }
+  }
+
+  @override
+  Future<AppUser?> reloadUser() async {
+    final user = _auth.currentUser;
+    if (user == null) return _current = null;
+    try {
+      await user.reload();
+      // Kurallar token'daki email_verified'a bakar: token yenilenmeli.
+      await user.getIdToken(true);
+    } on FirebaseAuthException catch (e) {
+      throw AuthFailure(_message(e));
+    }
+    return _load(_auth.currentUser);
   }
 
   @override
@@ -187,18 +290,28 @@ class FirebaseAuthService implements AuthService {
       'İnternet bağlantısı yok. Bağlantını kontrol et.',
     'operation-not-allowed' =>
       'Bu giriş yöntemi Firebase konsolunda açılmamış.',
+    'email-already-in-use' || 'credential-already-in-use' =>
+      'Bu mail ile zaten bir hesap var. Giriş yapmayı dene.',
+    'weak-password' => AuthMessages.shortPassword,
     _ => 'Giriş yapılamadı (${e.code}).',
   };
 }
 
-/// Demo modu: hesap yok. Rol seçimi üç sabit demo kullanıcısı arasında
-/// geçiştir; böylece aynı telefonda talep sahibi ve gönüllü ayrı kişiler
-/// gibi denenebilir.
+/// Demo modu: gerçek hesap yok. Rol seçimi üç sabit demo kullanıcısı
+/// arasında geçiştir; böylece aynı telefonda talep sahibi ve gönüllü ayrı
+/// kişiler gibi denenebilir. Öğrenci girişi simüle edilir: uzantı yine
+/// denetlenir ama şifre hiçbir yere gönderilmez ve saklanmaz.
 class DemoAuthService implements AuthService {
   static const demoUids = {
     UserRole.user: 'demo-kullanici',
     UserRole.volunteer: 'demo-gonullu',
     UserRole.admin: 'demo-yonetici',
+  };
+
+  /// Demo gönüllü ve yöneticinin (doğrulanmış sayılan) mailleri.
+  static const demoEmails = {
+    UserRole.volunteer: 'demo.gonullu@ogr.kastamonu.edu.tr',
+    UserRole.admin: 'demo.yonetici@kastamonu.edu.tr',
   };
 
   final _controller = StreamController<AppUser?>.broadcast();
@@ -209,6 +322,8 @@ class DemoAuthService implements AuthService {
     uid: demoUids[role]!,
     role: role,
     isAnonymous: role == UserRole.user,
+    email: demoEmails[role],
+    emailVerified: role != UserRole.user,
     displayName: 'Demo ${role.label.toLowerCase()}',
     isAvailable: _availability[demoUids[role]] ?? false,
   );
@@ -234,11 +349,49 @@ class DemoAuthService implements AuthService {
   @override
   Future<AppUser?> ensureSignedIn() async => _current;
 
+  /// Demo öğrenci girişi: anonim demo kullanıcısı mailiyle "giriş yapmış"
+  /// olur. Uid aynı kalır (gerçekteki hesap bağlama gibi).
+  void _signInDemoStudent(String email) => _emit(
+    AppUser(
+      uid: demoUids[UserRole.user]!,
+      role: UserRole.user,
+      isAnonymous: false,
+      email: normalizeEmail(email),
+      displayName: 'Demo öğrenci',
+    ),
+  );
+
   @override
-  Future<void> signInWithEmail(String email, String password) async =>
+  Future<void> signInWithEmail(
+    String email,
+    String password, {
+    AccountKind kind = AccountKind.any,
+  }) async {
+    checkCredentials(email, password, kind: kind);
+    if (!isStudentEmail(email)) {
       throw const AuthFailure(
-        'Demo modunda e-posta ile giriş yok. Aşağıdan bir demo rolü seç.',
+        'Demo modunda personel hesabı yok. Aşağıdan bir demo rolü seç.',
       );
+    }
+    _signInDemoStudent(email);
+  }
+
+  @override
+  Future<void> registerStudent(String email, String password) async {
+    checkCredentials(
+      email,
+      password,
+      kind: AccountKind.student,
+      registering: true,
+    );
+    _signInDemoStudent(email);
+  }
+
+  @override
+  Future<void> sendEmailVerification() async {}
+
+  @override
+  Future<AppUser?> reloadUser() async => _current;
 
   @override
   Future<void> signOut() async => switchRole(UserRole.user);

@@ -5,6 +5,12 @@ rules_version = '2';
 // İlkeler:
 // - Roller users/{uid}.role alanındadır ve hiçbir istemci (yönetici dahil)
 //   bu alanı yazamaz; roller Firebase konsolundan / Admin SDK ile verilir.
+// - Rol tek başına yetmez. Gönüllü: @ogr.kastamonu.edu.tr + doğrulanmış
+//   mail + role 'volunteer'. Yönetici: @kastamonu.edu.tr + doğrulanmış
+//   mail + role 'admin'. Yardım talebi: @ogr.kastamonu.edu.tr ile giriş.
+//   Uzantı token'daki mailden, büyük/küçük harf ve boşluk güvenli okunur.
+//   (Aynı kurallar uygulamada lib/backend/auth/access_policy.dart'ta.)
+// - Navigasyon ve engel bildirimi için anonim oturum yeterlidir.
 // - Kullanıcı bildirimi "pending" olarak kaydedilir; yalnızca yönetici
 //   onaylayabilir ve active_obstacles'a yazabilir.
 // - Gönüllüler talepte yalnızca yaklaşık bölgeyi görür. Kesin konum
@@ -32,12 +38,41 @@ service cloud.firestore {
       return exists(userPath(uid())) ? get(userPath(uid())).data.role : 'user';
     }
 
+    // Token'daki mail, küçük harfe çevrilmiş ve boşlukları kırpılmış.
+    // Anonim oturumda mail yoktur: boş metin.
+    function authEmail() {
+      return signedIn() && request.auth.token.get('email', null) is string
+        ? request.auth.token.email.lower().trim()
+        : '';
+    }
+
+    function emailVerified() {
+      return signedIn() && request.auth.token.get('email_verified', false) == true;
+    }
+
+    // Tam eşleşme (RE2): "x@ogr.kastamonu.edu.tr.baska.com" ya da
+    // "x@sahte-kastamonu.edu.tr" geçmez.
+    function hasStudentEmail() {
+      return authEmail().matches('^[^@\\s]+@ogr[.]kastamonu[.]edu[.]tr$');
+    }
+
+    // Öğrenci maili (@ogr.) personel sayılmaz.
+    function hasStaffEmail() {
+      return authEmail().matches('^[^@\\s]+@kastamonu[.]edu[.]tr$');
+    }
+
     function isAdmin() {
-      return signedIn() && role() == 'admin';
+      return signedIn() && emailVerified() && hasStaffEmail() && role() == 'admin';
     }
 
     function isVolunteer() {
-      return signedIn() && role() in ['volunteer', 'admin'];
+      return isAdmin()
+        || (signedIn() && emailVerified() && hasStudentEmail() && role() == 'volunteer');
+    }
+
+    // "Yardım İste": öğrenci maili ile giriş (yönetici de talep açabilir).
+    function canRequestHelp() {
+      return signedIn() && (hasStudentEmail() || isAdmin());
     }
 
     function incoming() {
@@ -168,7 +203,7 @@ service cloud.firestore {
     }
 
     match /help_requests/{requestId} {
-      allow create: if signedIn()
+      allow create: if canRequestHelp()
         && incoming().keys().hasOnly(['requesterUid', 'type', 'note', 'status',
              'areaLabel', 'approxLatitude', 'approxLongitude', 'createdAt', 'acceptedBy'])
         && incoming().requesterUid == uid()
@@ -238,7 +273,7 @@ service cloud.firestore {
 
       // Yalnızca talep sahibi, yalnızca talep kabul edildiyse ve yalnızca
       // kabul eden gönüllüye açık olacak şekilde yazar.
-      allow create, update: if signedIn()
+      allow create, update: if canRequestHelp()
         && incoming().keys().hasOnly(['requesterUid', 'volunteerUid', 'latitude',
              'longitude', 'accuracyMeters', 'updatedAt'])
         && incoming().requesterUid == uid()

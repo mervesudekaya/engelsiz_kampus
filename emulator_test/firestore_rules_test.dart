@@ -24,7 +24,12 @@ String get _base =>
     'http://$emulatorHost/v1/projects/$projectId/databases/(default)/documents';
 
 /// Emulator'ün kabul ettiği imzasız kimlik jetonu.
-String fakeToken(String uid, {bool anonymous = true, String? email}) {
+String fakeToken(
+  String uid, {
+  bool anonymous = true,
+  String? email,
+  bool verified = false,
+}) {
   String b64(Map<String, Object?> m) =>
       base64Url.encode(utf8.encode(jsonEncode(m))).replaceAll('=', '');
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -38,6 +43,7 @@ String fakeToken(String uid, {bool anonymous = true, String? email}) {
         'sub': uid,
         'user_id': uid,
         'email': ?email,
+        if (email != null) 'email_verified': verified,
         'firebase': {
           'sign_in_provider': anonymous ? 'anonymous' : 'password',
           'identities': <String, Object?>{},
@@ -71,8 +77,14 @@ class Client {
 
   Client(this.token);
 
-  factory Client.as(String uid, {bool anonymous = true}) =>
-      Client(fakeToken(uid, anonymous: anonymous));
+  factory Client.as(
+    String uid, {
+    bool anonymous = true,
+    String? email,
+    bool verified = false,
+  }) =>
+      Client(fakeToken(uid,
+          anonymous: anonymous, email: email, verified: verified));
 
   static final owner = Client('owner');
 
@@ -216,9 +228,16 @@ Future<void> main() async {
 
   final anon = Client.as('anon1');
   final other = Client.as('anon2');
-  final volunteer = Client.as('vol1', anonymous: false);
-  final volunteer2 = Client.as('vol2', anonymous: false);
-  final admin = Client.as('admin1', anonymous: false);
+  // Gönüllü: öğrenci maili + doğrulanmış; yönetici: kurum maili +
+  // doğrulanmış. Yardım isteyen öğrenci: öğrenci maili (doğrulama gerekmez).
+  final volunteer = Client.as('vol1',
+      anonymous: false, email: 'vol1@ogr.kastamonu.edu.tr', verified: true);
+  final volunteer2 = Client.as('vol2',
+      anonymous: false, email: 'vol2@ogr.kastamonu.edu.tr', verified: true);
+  final admin = Client.as('admin1',
+      anonymous: false, email: 'admin1@kastamonu.edu.tr', verified: true);
+  final student = Client.as('stu1',
+      anonymous: false, email: '123456789@ogr.kastamonu.edu.tr');
 
   setUp(() async {
     if (!running) return;
@@ -365,10 +384,87 @@ Future<void> main() async {
     });
   });
 
+  group('giriş: mail uzantısı, doğrulama ve rol', skip: skip, () {
+    test('yardım talebi yalnızca öğrenci maili ile açılır', () async {
+      expect(await anon.create('help_requests/h1', helpDoc('anon1')), denied);
+      final gmail = Client.as('g1',
+          anonymous: false, email: 'g1@gmail.com', verified: true);
+      expect(await gmail.create('help_requests/h1', helpDoc('g1')), denied);
+      final fake = Client.as('f1',
+          anonymous: false,
+          email: 'f1@ogr.kastamonu.edu.tr.evil.com',
+          verified: true);
+      expect(await fake.create('help_requests/h1', helpDoc('f1')), denied);
+      // Büyük harfli mail de öğrenci mailidir.
+      final upper = Client.as('u1',
+          anonymous: false, email: 'U1@OGR.KASTAMONU.EDU.TR');
+      expect(await upper.create('help_requests/h1', helpDoc('u1')), allowed);
+    });
+
+    test('maili doğrulanmamış gönüllü talepleri göremez, müsait olamaz',
+        () async {
+      await Client.owner.create('users/vol3', userDoc('volunteer'));
+      final unverified = Client.as('vol3',
+          anonymous: false, email: 'vol3@ogr.kastamonu.edu.tr');
+      expect(await unverified.queryEquals('help_requests', 'status', 'open'),
+          denied);
+      expect(
+          await unverified.create('volunteer_presence/vol3',
+              {'available': true, 'updatedAt': now}),
+          denied);
+    });
+
+    test('öğrenci maili olmayan gönüllü rolü işe yaramaz', () async {
+      await Client.owner.create('users/vol4', userDoc('volunteer'));
+      final staffVolunteer = Client.as('vol4',
+          anonymous: false, email: 'vol4@kastamonu.edu.tr', verified: true);
+      expect(
+          await staffVolunteer.queryEquals('help_requests', 'status', 'open'),
+          denied);
+    });
+
+    test('yönetici için uzantı yetmez: rol ve doğrulama da gerekir', () async {
+      await student.create('reports/r1', reportDoc('stu1'));
+      final decision = {
+        'status': 'rejected',
+        'reviewedBy': '',
+        'reviewedAt': now,
+      };
+      // Rolü olmayan personel.
+      final staffNoRole = Client.as('st1',
+          anonymous: false, email: 'st1@kastamonu.edu.tr', verified: true);
+      expect(
+          await staffNoRole
+              .update('reports/r1', {...decision, 'reviewedBy': 'st1'}),
+          denied);
+      // Öğrenci mailli "admin".
+      await Client.owner.create('users/adm2', userDoc('admin'));
+      final studentAdmin = Client.as('adm2',
+          anonymous: false, email: 'adm2@ogr.kastamonu.edu.tr', verified: true);
+      expect(
+          await studentAdmin
+              .update('reports/r1', {...decision, 'reviewedBy': 'adm2'}),
+          denied);
+      // Maili doğrulanmamış yönetici.
+      await Client.owner.create('users/adm3', userDoc('admin'));
+      final unverifiedAdmin = Client.as('adm3',
+          anonymous: false, email: 'adm3@kastamonu.edu.tr');
+      expect(
+          await unverifiedAdmin
+              .update('reports/r1', {...decision, 'reviewedBy': 'adm3'}),
+          denied);
+      // Tam yetkili yönetici.
+      expect(
+          await admin
+              .update('reports/r1', {...decision, 'reviewedBy': 'admin1'}),
+          allowed);
+    });
+  });
+
   group('help_requests: gönüllü desteği', skip: skip, () {
     test('gönüllü açık talepleri listeler, standart kullanıcı listeleyemez',
         () async {
-      await anon.create('help_requests/h1', helpDoc('anon1'));
+      await student.create('help_requests/h1', helpDoc('stu1'));
       expect(await volunteer.queryEquals('help_requests', 'status', 'open'),
           allowed);
       expect(
@@ -376,7 +472,7 @@ Future<void> main() async {
     });
 
     test('iki gönüllü aynı talebi kabul edemez', () async {
-      await anon.create('help_requests/h1', helpDoc('anon1'));
+      await student.create('help_requests/h1', helpDoc('stu1'));
       final accept1 = {
         'status': 'accepted',
         'acceptedBy': 'vol1',
@@ -391,17 +487,17 @@ Future<void> main() async {
 
     test('"Kayboldum" (lost) türünde talep açılabilir', () async {
       expect(
-          await anon.create('help_requests/h1', helpDoc('anon1', type: 'lost')),
+          await student.create('help_requests/h1', helpDoc('stu1', type: 'lost')),
           allowed);
       expect(
-          await anon.create(
-              'help_requests/h2', helpDoc('anon1', type: 'uydurma')),
+          await student.create(
+              'help_requests/h2', helpDoc('stu1', type: 'uydurma')),
           denied);
     });
 
     test('gönüllü kabul ederken yalnızca adını ve tahmini süreyi ekler',
         () async {
-      await anon.create('help_requests/h1', helpDoc('anon1'));
+      await student.create('help_requests/h1', helpDoc('stu1'));
       expect(
           await volunteer.update('help_requests/h1', {
             'status': 'accepted',
@@ -415,7 +511,7 @@ Future<void> main() async {
 
     test('kabulde süre sınır dışıysa ya da başka alan eklenirse reddedilir',
         () async {
-      await anon.create('help_requests/h1', helpDoc('anon1'));
+      await student.create('help_requests/h1', helpDoc('stu1'));
       Map<String, Object?> accept(Map<String, Object?> extra) => {
             'status': 'accepted',
             'acceptedBy': 'vol1',
@@ -438,7 +534,7 @@ Future<void> main() async {
     });
 
     test('standart kullanıcı talebi kabul edemez', () async {
-      await anon.create('help_requests/h1', helpDoc('anon1'));
+      await student.create('help_requests/h1', helpDoc('stu1'));
       expect(
           await other.update('help_requests/h1',
               {'status': 'accepted', 'acceptedBy': 'anon2', 'acceptedAt': now}),
@@ -448,29 +544,29 @@ Future<void> main() async {
 
   group('help_locations: kesin konum', skip: skip, () {
     Future<void> acceptedRequest() async {
-      await anon.create('help_requests/h1', helpDoc('anon1'));
+      await student.create('help_requests/h1', helpDoc('stu1'));
       await volunteer.update('help_requests/h1',
           {'status': 'accepted', 'acceptedBy': 'vol1', 'acceptedAt': now});
     }
 
     test('kabul edilmeden konum yazılamaz', () async {
-      await anon.create('help_requests/h1', helpDoc('anon1'));
-      expect(await anon.create('help_locations/h1', locationDoc('anon1', 'vol1')),
+      await student.create('help_requests/h1', helpDoc('stu1'));
+      expect(await student.create('help_locations/h1', locationDoc('stu1', 'vol1')),
           denied);
     });
 
     test('yalnızca kabul eden gönüllüye açık konum yazılır', () async {
       await acceptedRequest();
-      expect(await anon.create('help_locations/h1', locationDoc('anon1', 'vol2')),
+      expect(await student.create('help_locations/h1', locationDoc('stu1', 'vol2')),
           denied);
-      expect(await anon.create('help_locations/h1', locationDoc('anon1', 'vol1')),
+      expect(await student.create('help_locations/h1', locationDoc('stu1', 'vol1')),
           allowed);
     });
 
     test('başkasının help_locations belgesi okunamaz', () async {
       await acceptedRequest();
-      await anon.create('help_locations/h1', locationDoc('anon1', 'vol1'));
-      expect(await anon.get('help_locations/h1'), allowed);
+      await student.create('help_locations/h1', locationDoc('stu1', 'vol1'));
+      expect(await student.get('help_locations/h1'), allowed);
       expect(await volunteer.get('help_locations/h1'), allowed);
       expect(await other.get('help_locations/h1'), denied);
       expect(await volunteer2.get('help_locations/h1'), denied);
@@ -480,7 +576,7 @@ Future<void> main() async {
     test('yardım bitince iki taraf da konumu silebilir, başkası silemez',
         () async {
       await acceptedRequest();
-      await anon.create('help_locations/h1', locationDoc('anon1', 'vol1'));
+      await student.create('help_locations/h1', locationDoc('stu1', 'vol1'));
       expect(await other.delete('help_locations/h1'), denied);
       expect(await volunteer.delete('help_locations/h1'), allowed);
     });

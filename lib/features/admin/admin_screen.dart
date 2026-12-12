@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../backend/auth/access_policy.dart';
+import '../account/access_denied_view.dart';
 
 import '../../backend/backend_mode.dart';
 import '../../backend/backend_providers.dart';
-import '../../backend/models/app_user.dart';
 import '../../backend/models/obstacle_report.dart';
-import '../../core/router/app_routes.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/accessible_dialog.dart';
 import '../../core/widgets/status_line.dart';
@@ -25,6 +25,7 @@ class AdminScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider).value;
+    final denial = adminAccess(user);
     final demo = ref.watch(backendModeProvider).isDemo;
     final design = AppDesign.of(context);
     return Scaffold(
@@ -38,38 +39,14 @@ class AdminScreen extends ConsumerWidget {
       ),
       body: SafeArea(
         top: false,
-        child: user == null || !user.role.isAdmin
-            ? _NotAllowed(user: user)
+        // Uzantı yetmez: kurum maili + doğrulanmış mail + Firestore rolü.
+        child: denial != null || user == null
+            ? AccessDeniedView(
+                panel: Panel.admin,
+                denial: denial ?? AccessDenial.notSignedIn,
+              )
             : _AdminBody(adminUid: user.uid, demo: demo),
       ),
-    );
-  }
-}
-
-class _NotAllowed extends StatelessWidget {
-  final AppUser? user;
-
-  const _NotAllowed({required this.user});
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const StatusLine(
-          kind: StatusKind.warning,
-          icon: Icons.lock_outline,
-          text:
-              'Bu ekran yalnızca yöneticiler içindir. Yönetici hesabıyla '
-              'giriş yap.',
-        ),
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: () => context.push(AppRoutes.signIn),
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-          child: const Text('Giriş ekranına git'),
-        ),
-      ],
     );
   }
 }

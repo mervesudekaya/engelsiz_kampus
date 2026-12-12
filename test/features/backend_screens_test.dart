@@ -305,6 +305,7 @@ void main() {
           speech: speech,
           location: SimulatedLocationService(initialFix: fixAt(square)),
         );
+        await signInDemoStudent(tester);
         await goTo(tester, AppRoutes.help);
         expect(find.text('Ne tür yardım istiyorsun?'), findsOneWidget);
         await tapText(tester, HelpType.findEntrance.label);
@@ -368,6 +369,7 @@ void main() {
           location: SimulatedLocationService(initialFix: fixAt(square)),
         );
         // Öğrenci talep açar.
+        await signInDemoStudent(tester);
         await goTo(tester, AppRoutes.help);
         await tapText(tester, HelpType.guidance.label);
         await tapText(tester, 'Evet, yardım iste');
@@ -406,6 +408,7 @@ void main() {
     final screens = {
       'engel bildir': AppRoutes.quickReport,
       'yardım iste': AppRoutes.help,
+      'öğrenci girişi': AppRoutes.studentSignIn,
       'giriş': AppRoutes.signIn,
       'gönüllü (yetkisiz)': AppRoutes.volunteer,
       'yönetici (yetkisiz)': AppRoutes.admin,
@@ -420,6 +423,7 @@ void main() {
           size: smallPhone,
           systemTextScale: 2.0,
           prefs: {'textScale': 1.5},
+          studentSignedIn: location == AppRoutes.help,
         );
         await goTo(tester, location);
         await scrollToEnd(tester);
@@ -466,6 +470,7 @@ void main() {
           location: SimulatedLocationService(initialFix: fixAt(onE04)),
         );
         // Yardım onayı: soru ve iki büyük düğme görünür, Vazgeç çalışır.
+        await signInDemoStudent(tester);
         await goTo(tester, AppRoutes.help);
         await tapText(tester, HelpType.guidance.label);
         expect(find.text(helpConsentQuestion), findsOneWidget);
@@ -503,11 +508,14 @@ void main() {
     testWidgets('dokunma alanı, etiket ve kontrast kuralları', (tester) async {
       final semantics = tester.ensureSemantics();
       await pumpApp(tester, size: const Size(400, 2400));
-      for (final location in [
-        AppRoutes.quickReport,
-        AppRoutes.help,
-        AppRoutes.signIn,
-      ]) {
+      for (final location in [AppRoutes.studentSignIn, AppRoutes.signIn]) {
+        await goTo(tester, location);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+      }
+      await signInDemoStudent(tester);
+      for (final location in [AppRoutes.quickReport, AppRoutes.help]) {
         await goTo(tester, location);
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));

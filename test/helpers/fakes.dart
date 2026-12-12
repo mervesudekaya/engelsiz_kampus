@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:engelsiz_kampus/backend/auth/access_policy.dart';
+import 'package:engelsiz_kampus/backend/auth/auth_service.dart';
+import 'package:engelsiz_kampus/backend/models/app_user.dart';
 import 'package:engelsiz_kampus/core/services/screen_awake.dart';
 import 'package:engelsiz_kampus/core/services/speech_recognizer.dart';
 import 'package:engelsiz_kampus/guidance/haptic_service.dart';
@@ -131,4 +134,55 @@ class FakeScreenAwake implements ScreenAwake {
 
   @override
   Future<void> keepOn(bool on) async => calls.add(on);
+}
+
+/// Belirli bir kullanıcıyla (rol, mail, doğrulama) açılan oturum: yetki
+/// kontrollerini Firebase olmadan denemek için.
+class FixedUserAuthService implements AuthService {
+  AppUser? user;
+
+  FixedUserAuthService(this.user);
+
+  @override
+  AppUser? get currentUser => user;
+
+  @override
+  Stream<AppUser?> watchUser() => Stream.value(user);
+
+  @override
+  Future<AppUser?> ensureSignedIn() async => user;
+
+  @override
+  Future<void> signInWithEmail(
+    String email,
+    String password, {
+    AccountKind kind = AccountKind.any,
+  }) async => checkCredentials(email, password, kind: kind);
+
+  @override
+  Future<void> registerStudent(String email, String password) async =>
+      checkCredentials(
+        email,
+        password,
+        kind: AccountKind.student,
+        registering: true,
+      );
+
+  int verificationMails = 0;
+
+  @override
+  Future<void> sendEmailVerification() async => verificationMails++;
+
+  @override
+  Future<AppUser?> reloadUser() async => user;
+
+  @override
+  Future<void> signOut() async => user = null;
+
+  @override
+  Future<void> setAvailable(bool value) async {}
+
+  @override
+  Stream<VolunteerAvailability> watchAvailableVolunteers() =>
+      Stream.value(const VolunteerAvailability(count: 0));
 }

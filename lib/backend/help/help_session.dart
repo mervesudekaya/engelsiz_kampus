@@ -8,6 +8,7 @@ import '../../core/services/announcer.dart';
 import '../../core/services/service_providers.dart';
 import '../../guidance/haptic_service.dart';
 import '../../location/location_service.dart';
+import '../auth/access_policy.dart';
 import '../backend_mode.dart';
 import '../backend_providers.dart';
 import '../models/help_request.dart';
@@ -122,6 +123,9 @@ class HelpSession extends Notifier<HelpSessionState> {
     final user = await ref.read(authServiceProvider).ensureSignedIn();
     if (user == null) {
       throw StateError('Oturum açılamadı. İnternet bağlantını kontrol et.');
+    }
+    if (!canRequestHelp(user)) {
+      throw StateError('Yardım istemek için öğrenci mailinle giriş yap.');
     }
     final location = ref.read(locationServiceProvider);
     LocationFix? fix;

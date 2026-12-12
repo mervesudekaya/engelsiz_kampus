@@ -2,9 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../backend/auth/access_policy.dart';
+import '../../backend/backend_providers.dart';
 import '../../backend/models/app_user.dart';
 import '../../features/about/about_screen.dart';
 import '../../features/account/sign_in_screen.dart';
+import '../../features/account/student_sign_in_screen.dart';
 import '../../features/admin/admin_screen.dart';
 import '../../features/analytics/analytics_screen.dart';
 import '../../features/destination/location_picker_screen.dart';
@@ -44,6 +47,9 @@ import 'app_routes.dart';
 /// - Beş sekme (Ana Sayfa, Harita, Bildir, Yardım, Profil) bir
 ///   [StatefulShellRoute] içindedir: alt menü görünür ve her sekme kendi
 ///   durumunu (kaydırma, form) korur.
+/// - Navigasyon, Neredeyim ve Engel Bildir giriş istemez. "Yardım İste"
+///   ([AppRoutes.help]) öğrenci maili ile giriş ister: giriş yoksa sade
+///   giriş ekranına ([AppRoutes.studentSignIn]) yönlendirilir.
 /// - Diğer ekranlar (hedef seçme, rota, aktif navigasyon, ayarlar…) kök
 ///   gezginde, sekmelerin ÜSTÜNDE açılır; alt menü görünmez. Böylece aktif
 ///   navigasyon sırasında yanlışlıkla başka sekmeye geçilip rotadan
@@ -57,6 +63,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final path = state.uri.path;
       if (staff.value && path == AppRoutes.home) return AppRoutes.staffHome;
       if (!staff.value && _staffTabs.contains(path)) return AppRoutes.home;
+      // Akış henüz yayın yapmamış olabilir: servisin anlık kullanıcısı.
+      if (path == AppRoutes.help &&
+          !canRequestHelp(ref.read(authServiceProvider).currentUser)) {
+        return AppRoutes.studentSignIn;
+      }
       return null;
     },
     // Açılış ekranı yalnızca ilk açılışta gösterilir. read: rota tablosu
@@ -185,6 +196,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.signIn,
         builder: (context, state) =>
             SignInScreen(role: _roleFromSlug(state.uri.queryParameters['rol'])),
+      ),
+      GoRoute(
+        path: AppRoutes.studentSignIn,
+        builder: (context, state) => const StudentSignInScreen(),
       ),
       GoRoute(
         path: AppRoutes.settings,

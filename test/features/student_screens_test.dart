@@ -510,6 +510,7 @@ void main() {
       await startNavigation(tester, speech: speech);
       await tap(tester, 'Neredeyim?');
       expect(speech.spoken.last, contains('Ana Giriş'));
+      await signInDemoStudent(tester);
       await tap(tester, 'Yardım İste');
       expect(find.text('Ne tür yardım istiyorsun?'), findsOneWidget);
       // Geri: navigasyon sürüyor.
@@ -566,6 +567,7 @@ void main() {
         speech: speech,
         location: SimulatedLocationService(initialFix: fixAt(onE04)),
       );
+      await signInDemoStudent(tester);
       await tap(tester, 'Yardım İste');
       expect(readingOrder(tester), [
         banner,
@@ -637,6 +639,7 @@ void main() {
       tester,
     ) async {
       await pumpApp(tester);
+      await signInDemoStudent(tester);
       await tap(tester, 'Yardım İste');
       await tap(tester, 'Bana eşlik edilsin');
       await tap(tester, 'Vazgeç');
@@ -657,6 +660,7 @@ void main() {
         screenReaderOn: true,
         announcements: announcements,
       );
+      await signInDemoStudent(tester);
       await tap(tester, 'Yardım İste');
       await tap(tester, 'Engelle karşılaştım');
       await tap(tester, 'Evet, yardım iste');
@@ -816,12 +820,17 @@ void main() {
       'hedef listesi': (t) => goTo(t, AppRoutes.pickTarget),
       'navigasyon': (t) =>
           goTo(t, AppRoutes.navigate('n01', 'n04', 'erisilebilir')),
-      'yardım 1. adım': (t) => tap(t, 'Yardım İste'),
+      'yardım 1. adım': (t) async {
+        await signInDemoStudent(t);
+        await tap(t, 'Yardım İste');
+      },
       'yardım 2. adım': (t) async {
+        await signInDemoStudent(t);
         await tap(t, 'Yardım İste');
         await tap(t, 'Kayboldum');
       },
       'yardım 3. adım': (t) async {
+        await signInDemoStudent(t);
         await tap(t, 'Yardım İste');
         await tap(t, 'Kayboldum');
         await tap(t, 'Evet, yardım iste');

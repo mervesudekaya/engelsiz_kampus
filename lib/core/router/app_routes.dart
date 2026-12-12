@@ -32,6 +32,10 @@ abstract final class AppRoutes {
   static const volunteer = '/gonullu';
   static const admin = '/yonetici';
   static const signIn = '/giris';
+
+  /// Öğrencinin sade, sesli giriş ekranı. "Yardım İste" girişsiz açılınca
+  /// buraya yönlendirilir; giriş bitince yardım akışına geçilir.
+  static const studentSignIn = '/giris-ogrenci';
   static const settings = '/ayarlar';
   static const analytics = '/analiz';
   static const about = '/hakkinda';

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:engelsiz_kampus/app.dart';
+import 'package:engelsiz_kampus/backend/auth/access_policy.dart';
 import 'package:engelsiz_kampus/backend/auth/auth_service.dart';
 import 'package:engelsiz_kampus/backend/backend_providers.dart';
 import 'package:engelsiz_kampus/backend/models/app_user.dart';
@@ -46,6 +47,7 @@ Future<SharedPreferences> pumpApp(
   bool screenReaderOn = false,
   List<String>? announcements,
   UserRole role = UserRole.user,
+  bool studentSignedIn = false,
   List<Override> overrides = const [],
 }) async {
   // Var olan testler ana sayfadan başlar; açılış ekranı testleri
@@ -103,7 +105,22 @@ Future<SharedPreferences> pumpApp(
   await tester.pumpAndSettle();
   // Gönüllü / yönetici sekmeli arayüzü görür; öğrenci sade arayüzü.
   if (role != UserRole.user) await signInDemo(tester, role);
+  // "Yardım İste" öğrenci maili ile giriş ister.
+  if (studentSignedIn) await signInDemoStudent(tester);
   return sharedPrefs;
+}
+
+const demoStudentEmail = '123456789@ogr.kastamonu.edu.tr';
+
+/// Demo modunda öğrenci mailiyle giriş yapar (simüle).
+Future<void> signInDemoStudent(WidgetTester tester) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(EngelsizKampusApp)),
+  );
+  await container
+      .read(authServiceProvider)
+      .signInWithEmail(demoStudentEmail, 'sifre123', kind: AccountKind.student);
+  await tester.pumpAndSettle();
 }
 
 /// Bir adrese doğrudan gider (ör. AppRoutes.compareRoute('n01', 'n04')).

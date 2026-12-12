@@ -1,3 +1,4 @@
+import 'package:engelsiz_kampus/backend/auth/access_policy.dart';
 import 'package:engelsiz_kampus/backend/backend_providers.dart';
 import 'package:engelsiz_kampus/backend/help/approximate_area.dart';
 import 'package:engelsiz_kampus/backend/help/help_eta.dart';
@@ -244,6 +245,14 @@ void main() {
         ],
       );
       await c.read(campusGraphProvider.future);
+      // "Yardım İste" öğrenci maili ile giriş ister (demo: simüle).
+      await c
+          .read(authServiceProvider)
+          .signInWithEmail(
+            '123456789@ogr.kastamonu.edu.tr',
+            'sifre123',
+            kind: AccountKind.student,
+          );
       c.listen(helpSessionProvider, (_, _) {});
     });
 

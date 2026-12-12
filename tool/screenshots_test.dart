@@ -314,6 +314,12 @@ void main() {
     final semantics = tester.ensureSemantics();
     await student(tester);
     await tap(tester, 'Yardım İste');
+    // Giriş yoksa önce sade giriş ekranı açılır.
+    _recordOrder(tester, 'Yardım için giriş');
+    await _shot(tester, '25a_ogrenci_yardim_giris');
+    await signInDemoStudent(tester);
+    await goHome(tester);
+    await tap(tester, 'Yardım İste');
     _recordOrder(tester, 'Yardım 1. adım');
     await _shot(tester, '25_ogrenci_yardim_1_tur');
     await tap(tester, 'Kayboldum');
@@ -394,6 +400,10 @@ void main() {
 
     testWidgets('yardım', (tester) async {
       await biggest(tester);
+      await goTo(tester, AppRoutes.help);
+      await _shot(tester, '46_buyuk_yazi_yardim_giris');
+      await signInDemoStudent(tester);
+      await goHome(tester);
       await goTo(tester, AppRoutes.help);
       await _shot(tester, '42_buyuk_yazi_yardim_tur');
       await tap(tester, 'Kayboldum');

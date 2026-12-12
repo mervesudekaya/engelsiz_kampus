@@ -1,7 +1,8 @@
 import 'firestore_values.dart';
 
 /// users/{uid}.role. Bu alanı istemci DEĞİŞTİREMEZ (firestore.rules);
-/// gönüllü ve yönetici rolleri Firebase konsolundan verilir.
+/// gönüllü ve yönetici rolleri Firebase konsolundan verilir. Rol tek başına
+/// panel açmaz: mail uzantısı ve doğrulama da gerekir (access_policy.dart).
 enum UserRole {
   user('Kullanıcı'),
   volunteer('Gönüllü'),
@@ -24,6 +25,9 @@ class AppUser {
   /// Anonim giriş (standart kullanıcı, üyelik yok).
   final bool isAnonymous;
   final String? email;
+
+  /// Firebase Auth e-posta doğrulaması yapıldı mı?
+  final bool emailVerified;
   final String? displayName;
 
   /// Gönüllünün "Müsaitim" anahtarı.
@@ -34,18 +38,21 @@ class AppUser {
     required this.role,
     required this.isAnonymous,
     this.email,
+    this.emailVerified = false,
     this.displayName,
     this.isAvailable = false,
   });
 
-  AppUser copyWith({UserRole? role, bool? isAvailable}) => AppUser(
-    uid: uid,
-    role: role ?? this.role,
-    isAnonymous: isAnonymous,
-    email: email,
-    displayName: displayName,
-    isAvailable: isAvailable ?? this.isAvailable,
-  );
+  AppUser copyWith({UserRole? role, bool? isAvailable, bool? emailVerified}) =>
+      AppUser(
+        uid: uid,
+        role: role ?? this.role,
+        isAnonymous: isAnonymous,
+        email: email,
+        emailVerified: emailVerified ?? this.emailVerified,
+        displayName: displayName,
+        isAvailable: isAvailable ?? this.isAvailable,
+      );
 
   /// users/{uid} belgesinin alanları (rol dahil, okuma için).
   static (UserRole, bool, String?) fieldsFrom(Map<String, Object?>? data) => (

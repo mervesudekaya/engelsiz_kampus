@@ -260,13 +260,27 @@ firebase use --add            # projeyi seçin (.firebaserc oluşur, git'e girme
 firebase deploy --only firestore:rules,firestore:indexes
 ```
 
+## Giriş ve yetkiler
+
+| Ne | Giriş |
+|---|---|
+| Navigasyon, Neredeyim, Engel Bildir | Gerekmez (arka planda görünmez anonim oturum). |
+| Yardım İste | `@ogr.kastamonu.edu.tr` öğrenci maili ile giriş. Giriş yoksa sade, sesli giriş ekranı açılır; giriş bitince yardım akışına geçilir. |
+| Gönüllü paneli | `@ogr.kastamonu.edu.tr` + **doğrulanmış mail** + `users/{uid}.role == 'volunteer'`. |
+| Yönetici paneli | `@kastamonu.edu.tr` + **doğrulanmış mail** + `users/{uid}.role == 'admin'`. Uzantı tek başına yetmez. |
+
+- Uzantı kontrolü hem uygulamada (`lib/backend/auth/access_policy.dart`) hem `firestore.rules` içinde yapılır; büyük/küçük harf ve boşluklar güvenli karşılaştırılır.
+- Firebase konsolunda **Authentication → Sign-in method** altında *Anonymous* ve *Email/Password* açık olmalı.
+- Firebase Auth başka uzantıyla hesap açılmasını kendi başına engellemez; böyle bir hesap uygulamada reddedilir ve kurallar gereği hiçbir veriye erişemez. Kaydı sunucuda da engellemek için Identity Platform'un *blocking functions* özelliği kullanılabilir.
+- Demo modunda (Firebase yok) giriş simüle edilir ve ekranda "Demo" yazar.
+
 ## Veri modeli (Firestore)
 
 ### users/{uid}
 
 | Alan | Açıklama |
 |---|---|
-| `role` | `user`, `volunteer` veya `admin`. **İstemci değiştiremez**; yalnızca Firebase konsolundan verilir. |
+| `role` | `user`, `volunteer` veya `admin`. **İstemci değiştiremez**; yalnızca Firebase konsolundan verilir. Rol tek başına panel açmaz: mail uzantısı ve doğrulama da gerekir. |
 | `displayName` | Görünen ad. |
 | `isAvailable` | Gönüllünün "Müsaitim" durumu. |
 | `pushId` | Bildirim kimliği. |
@@ -332,6 +346,9 @@ Denetlenen durumlar:
 
 - Anonim kullanıcı da yönetici de kendi `role` alanını değiştiremez.
 - Kullanıcı kendine `admin` rolüyle belge oluşturamaz.
+- Yardım talebi yalnızca öğrenci maili ile açılır; anonim, başka uzantılı ya da sahte uzantılı hesap açamaz.
+- Maili doğrulanmamış ya da öğrenci maili olmayan "gönüllü" talepleri göremez.
+- Rolü olmayan personel, öğrenci mailli "admin" ve maili doğrulanmamış yönetici bildirim onaylayamaz.
 - Standart kullanıcı ve gönüllü bildirimi onaylayamaz; `active_obstacles`'a yazamaz.
 - Başkasının `help_locations` belgesi okunamaz; kabul edilmemiş talebe konum yazılamaz.
 - İki gönüllü aynı talebi kabul edemez.

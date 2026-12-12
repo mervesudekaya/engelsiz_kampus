@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../backend/auth/access_policy.dart';
+import '../account/access_denied_view.dart';
 
 import '../../backend/backend_mode.dart';
 import '../../backend/backend_providers.dart';
@@ -9,7 +11,6 @@ import '../../backend/help/help_service.dart';
 import '../../backend/models/app_user.dart';
 import '../../backend/models/help_request.dart';
 import '../../core/data/campus_graph_provider.dart';
-import '../../core/router/app_routes.dart';
 import '../../core/services/service_providers.dart';
 import '../../core/widgets/status_line.dart';
 import '../../guidance/where_am_i.dart';
@@ -44,30 +45,16 @@ class VolunteerScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider).value;
+    final denial = volunteerAccess(user);
     return Scaffold(
       appBar: AppBar(title: const Text('Gönüllü paneli')),
       body: SafeArea(
         top: false,
-        child: user == null || !user.role.canVolunteer
-            ? ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  const StatusLine(
-                    kind: StatusKind.warning,
-                    icon: Icons.lock_outline,
-                    text:
-                        'Bu ekran gönüllüler içindir. Gönüllü hesabıyla '
-                        'giriş yap.',
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () => context.push(AppRoutes.signIn),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(56),
-                    ),
-                    child: const Text('Giriş ekranına git'),
-                  ),
-                ],
+        // Rol tek başına yetmez: öğrenci maili + doğrulanmış mail + rol.
+        child: denial != null || user == null
+            ? AccessDeniedView(
+                panel: Panel.volunteer,
+                denial: denial ?? AccessDenial.notSignedIn,
               )
             : _VolunteerBody(user: user),
       ),

@@ -60,9 +60,11 @@ void main() {
       await pumpApp(
         tester,
         location: SimulatedLocationService(initialFix: fixAt(atMainGate)),
+        studentSignedIn: true,
       );
       for (final location in [
         AppRoutes.home,
+        AppRoutes.studentSignIn,
         AppRoutes.routeFoundFor('n04'),
         AppRoutes.navigate('n01', 'n04', 'erisilebilir'),
         AppRoutes.help,
