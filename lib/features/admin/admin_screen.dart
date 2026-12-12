@@ -7,6 +7,7 @@ import '../../backend/backend_providers.dart';
 import '../../backend/models/app_user.dart';
 import '../../backend/models/obstacle_report.dart';
 import '../../core/router/app_routes.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/accessible_dialog.dart';
 import '../../core/widgets/status_line.dart';
 
@@ -25,8 +26,16 @@ class AdminScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider).value;
     final demo = ref.watch(backendModeProvider).isDemo;
+    final design = AppDesign.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Yönetici paneli')),
+      // Yönetici tarafının vurgusu: koyu lacivert üst çubuk.
+      appBar: AppBar(
+        title: const Text('Yönetici paneli'),
+        backgroundColor: design.staffAccent,
+        foregroundColor: design.onStaffAccent,
+        titleTextStyle: Theme.of(context).appBarTheme.titleTextStyle
+            ?.copyWith(color: design.onStaffAccent),
+      ),
       body: SafeArea(
         top: false,
         child: user == null || !user.role.isAdmin

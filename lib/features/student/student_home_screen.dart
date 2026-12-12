@@ -36,7 +36,7 @@ String studentStatusLine({required bool? gpsOn, required bool demo}) => [
 ].join(' · ');
 
 /// Öğrenci ana ekranı: üstte tek satır durum, ekranın geri kalanını eşit
-/// paylaşan dört büyük düğme ve sağ üstte küçük "Ayarlar". Ekran okuyucu
+/// paylaşan dört büyük gradyan düğme ve sağ üstte küçük "Ayarlar". Ekran okuyucu
 /// sırası: durum, dört düğme, Ayarlar.
 class StudentHomeScreen extends ConsumerStatefulWidget {
   const StudentHomeScreen({super.key});
@@ -143,6 +143,7 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen> {
                             BigButton(
                               label: 'Neredeyim?',
                               icon: Icons.my_location,
+                              tone: BigButtonTone.hero,
                               detail: detail,
                               semanticsLabel: detail == null
                                   ? StudentHomeLabels.whereAmI
@@ -153,12 +154,14 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen> {
                             BigButton(
                               label: 'Yardım İste',
                               icon: Icons.support_agent,
+                              tone: BigButtonTone.hero,
                               semanticsLabel: StudentHomeLabels.help,
                               onPressed: () => context.push(AppRoutes.help),
                             ),
                             BigButton(
                               label: 'Engel Bildir',
                               icon: Icons.report_problem_outlined,
+                              tone: BigButtonTone.hero,
                               semanticsLabel: StudentHomeLabels.report,
                               onPressed: () =>
                                   context.push(AppRoutes.quickReport),

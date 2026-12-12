@@ -201,12 +201,10 @@ void main() {
     await _shot(tester, '15_profil_yonetici');
   });
 
-  testWidgets('harita koyu', (tester) async {
-    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
-    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-    await pumpApp(tester, size: phone, location: nearGate, role: staff);
-    await _routeOnMap(tester);
-    await _shot(tester, '16_harita_koyu');
+  testWidgets('yönetici paneli', (tester) async {
+    await pumpApp(tester, size: phone, role: staff);
+    await goTo(tester, AppRoutes.admin);
+    await _shot(tester, '16_yonetici_paneli');
   });
 
   testWidgets('yardım büyük yazı', (tester) async {
@@ -376,11 +374,11 @@ void main() {
     await _shot(tester, '34_ogrenci_ana_ekran_yuksek_kontrast');
   });
 
-  testWidgets('öğrenci koyu navigasyon', (tester) async {
+  // Telefon karanlık moddayken de uygulama açık zeminle açılır.
+  testWidgets('öğrenci, telefon karanlık modda', (tester) async {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await student(tester);
-    await goTo(tester, AppRoutes.navigate('n01', 'n04', 'erisilebilir'));
-    await _shot(tester, '35_ogrenci_navigasyon_koyu');
+    await _shot(tester, '35_ogrenci_ana_ekran_telefon_karanlik_mod');
   });
 }

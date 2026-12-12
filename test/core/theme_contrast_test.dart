@@ -31,9 +31,7 @@ Color colorAt(LinearGradient g, double t) {
 void main() {
   final themes = {
     'açık': AppTheme.light(),
-    'koyu': AppTheme.dark(),
     'yüksek kontrast açık': AppTheme.highContrastLight(),
-    'yüksek kontrast koyu': AppTheme.highContrastDark(),
   };
 
   for (final MapEntry(key: name, value: theme) in themes.entries) {
@@ -54,6 +52,13 @@ void main() {
       test('ana karttaki beyaz buton yazısı en az 4.5:1', () {
         expect(
           contrast(design.heroButtonForeground, design.heroButtonBackground),
+          greaterThanOrEqualTo(4.5),
+        );
+      });
+
+      test('yönetici üst çubuğu: yazı vurgu rengine karşı en az 4.5:1', () {
+        expect(
+          contrast(design.onStaffAccent, design.staffAccent),
           greaterThanOrEqualTo(4.5),
         );
       });
@@ -128,15 +133,26 @@ void main() {
   }
 
   test('yüksek kontrastta gradyan yok: düz koyu renk', () {
-    for (final theme in [
-      AppTheme.highContrastLight(),
-      AppTheme.highContrastDark(),
-    ]) {
-      final colors =
-          (theme.extension<AppDesign>()!.heroGradient as LinearGradient).colors;
-      expect(colors.toSet(), hasLength(1));
-      expect(colors.first.computeLuminance(), lessThan(0.05));
+    final colors =
+        (AppTheme.highContrastLight().extension<AppDesign>()!.heroGradient
+                as LinearGradient)
+            .colors;
+    expect(colors.toSet(), hasLength(1));
+    expect(colors.first.computeLuminance(), lessThan(0.05));
+  });
+
+  test('her iki tema da açık zeminli (koyu tema yok)', () {
+    for (final theme in [AppTheme.light(), AppTheme.highContrastLight()]) {
+      expect(theme.brightness, Brightness.light);
+      expect(
+        theme.scaffoldBackgroundColor.computeLuminance(),
+        greaterThan(0.9),
+      );
     }
+  });
+
+  test('yönetici vurgusu açık temada koyu lacivert', () {
+    expect(AppDesign.light.staffAccent, AppColors.navy);
   });
 
   test('açık temada tasarım renkleri: zemin F8FAFC, başlık lacivert', () {

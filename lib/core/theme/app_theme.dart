@@ -4,8 +4,9 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// Ekranlar renk, boşluk ve köşe değerlerini yalnızca buradan alır:
 /// `Theme.of(context).colorScheme`, `AppDesign.of(context)`, [AppSpace]
-/// ve [AppRadius]. Dört tema var: açık, koyu ve bunların yüksek kontrastlı
-/// sürümleri. Yüksek kontrast ayarlardan ya da işletim sisteminin
+/// ve [AppRadius]. İki tema var: açık (varsayılan) ve yüksek kontrastlı
+/// açık. Koyu tema yok: telefon karanlık modda olsa da uygulama açık
+/// zeminle açılır. Yüksek kontrast ayarlardan ya da işletim sisteminin
 /// "yüksek kontrastlı metin" ayarından otomatik açılır.
 abstract final class AppColors {
   /// Açık tema zemini.
@@ -17,9 +18,6 @@ abstract final class AppColors {
   /// Ana kart gradyanının başı (koyu turkuaz) ve sonu (mavi).
   static const turquoise = Color(0xFF0E7490);
   static const blue = Color(0xFF1D4ED8);
-
-  /// Koyu tema zemini.
-  static const darkBackground = Color(0xFF0B1324);
 
   /// Durum renkleri (rozetler); hepsi kendi zeminlerinde 4.5:1'i geçer.
   static const goodBackground = Color(0xFFDCFCE7);
@@ -82,6 +80,10 @@ class AppDesign extends ThemeExtension<AppDesign> {
   /// Harita karoları her temada açık renkli olduğu için koyu tonlar.
   final List<Color> routeLine;
 
+  /// Yönetici ekranlarının vurgu rengi (üst çubuk) ve üzerindeki yazı.
+  final Color staffAccent;
+  final Color onStaffAccent;
+
   const AppDesign({
     required this.heroGradient,
     required this.onHero,
@@ -95,6 +97,8 @@ class AppDesign extends ThemeExtension<AppDesign> {
     required this.offBadgeForeground,
     required this.navSelected,
     required this.routeLine,
+    required this.staffAccent,
+    required this.onStaffAccent,
   });
 
   static AppDesign of(BuildContext context) =>
@@ -128,24 +132,8 @@ class AppDesign extends ThemeExtension<AppDesign> {
     offBadgeForeground: AppColors.offForeground,
     navSelected: AppColors.turquoise,
     routeLine: [AppColors.turquoise, AppColors.blue],
-  );
-
-  static const dark = AppDesign(
-    heroGradient: brandGradient,
-    onHero: Colors.white,
-    heroBorder: BorderSide.none,
-    heroButtonBackground: Colors.white,
-    heroButtonForeground: AppColors.blue,
-    cardShadow: [
-      BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 8)),
-    ],
-    goodBadgeBackground: Color(0xFF14532D),
-    goodBadgeForeground: Color(0xFFDCFCE7),
-    offBadgeBackground: Color(0xFF7F1D1D),
-    offBadgeForeground: Color(0xFFFEE2E2),
-    // Koyu zeminde okunur açık turkuaz.
-    navSelected: Color(0xFF5EEAD4),
-    routeLine: [AppColors.turquoise, AppColors.blue],
+    staffAccent: AppColors.navy,
+    onStaffAccent: Colors.white,
   );
 
   /// Yüksek kontrast (açık): gradyan yerine düz koyu mavi, siyah kenarlık.
@@ -164,22 +152,8 @@ class AppDesign extends ThemeExtension<AppDesign> {
     offBadgeForeground: Colors.black,
     navSelected: Color(0xFF0B2A80),
     routeLine: [Color(0xFF0B2A80), Color(0xFF0B2A80)],
-  );
-
-  /// Yüksek kontrast (koyu): siyah kart, beyaz kenarlık ve yazı.
-  static const highContrastDark = AppDesign(
-    heroGradient: LinearGradient(colors: [Colors.black, Colors.black]),
-    onHero: Colors.white,
-    heroBorder: BorderSide(color: Colors.white, width: 2),
-    heroButtonBackground: Colors.white,
-    heroButtonForeground: Colors.black,
-    cardShadow: [],
-    goodBadgeBackground: Colors.black,
-    goodBadgeForeground: Colors.white,
-    offBadgeBackground: Colors.black,
-    offBadgeForeground: Colors.white,
-    navSelected: Colors.white,
-    routeLine: [Color(0xFF0B2A80), Color(0xFF0B2A80)],
+    staffAccent: Colors.black,
+    onStaffAccent: Colors.white,
   );
 
   @override
@@ -196,6 +170,8 @@ class AppDesign extends ThemeExtension<AppDesign> {
     Color? offBadgeForeground,
     Color? navSelected,
     List<Color>? routeLine,
+    Color? staffAccent,
+    Color? onStaffAccent,
   }) => AppDesign(
     heroGradient: heroGradient ?? this.heroGradient,
     onHero: onHero ?? this.onHero,
@@ -209,6 +185,8 @@ class AppDesign extends ThemeExtension<AppDesign> {
     offBadgeForeground: offBadgeForeground ?? this.offBadgeForeground,
     navSelected: navSelected ?? this.navSelected,
     routeLine: routeLine ?? this.routeLine,
+    staffAccent: staffAccent ?? this.staffAccent,
+    onStaffAccent: onStaffAccent ?? this.onStaffAccent,
   );
 
   /// Tema geçişlerinde ara değer yok: renkler erişilebilirlik için
@@ -243,28 +221,6 @@ abstract final class AppTheme {
     return _build(scheme, AppDesign.light, highContrast: false);
   }
 
-  static ThemeData dark() {
-    final scheme =
-        ColorScheme.fromSeed(
-          seedColor: AppColors.blue,
-          brightness: Brightness.dark,
-        ).copyWith(
-          primary: const Color(0xFF93C5FD),
-          onPrimary: AppColors.navy,
-          secondary: const Color(0xFF67E8F9),
-          onSecondary: AppColors.navy,
-          surface: AppColors.darkBackground,
-          onSurface: const Color(0xFFE8ECF5),
-          onSurfaceVariant: const Color(0xFFC5CDDD),
-          surfaceContainerLowest: const Color(0xFF070D1A),
-          surfaceContainerLow: AppColors.navy,
-          surfaceContainer: const Color(0xFF1A2846),
-          surfaceContainerHigh: const Color(0xFF243556),
-          surfaceContainerHighest: const Color(0xFF2B3D61),
-        );
-    return _build(scheme, AppDesign.dark, highContrast: false);
-  }
-
   /// Beyaz zemin, siyah yazı, koyu mavi vurgu; kenarlıklar kalın ve siyah.
   static ThemeData highContrastLight() {
     final scheme =
@@ -296,39 +252,6 @@ abstract final class AppTheme {
           onInverseSurface: Colors.white,
         );
     return _build(scheme, AppDesign.highContrastLight, highContrast: true);
-  }
-
-  /// Siyah zemin, beyaz yazı, açık mavi vurgu; kenarlıklar kalın ve beyaz.
-  static ThemeData highContrastDark() {
-    final scheme =
-        ColorScheme.fromSeed(
-          seedColor: AppColors.blue,
-          brightness: Brightness.dark,
-        ).copyWith(
-          primary: const Color(0xFFCFE0FF),
-          onPrimary: Colors.black,
-          primaryContainer: const Color(0xFFCFE0FF),
-          onPrimaryContainer: Colors.black,
-          secondary: Colors.white,
-          onSecondary: Colors.black,
-          secondaryContainer: Colors.white,
-          onSecondaryContainer: Colors.black,
-          surface: Colors.black,
-          onSurface: Colors.white,
-          onSurfaceVariant: Colors.white,
-          surfaceContainerLowest: Colors.black,
-          surfaceContainerLow: Colors.black,
-          surfaceContainer: Colors.black,
-          surfaceContainerHigh: Colors.black,
-          surfaceContainerHighest: Colors.black,
-          outline: Colors.white,
-          outlineVariant: Colors.white,
-          error: const Color(0xFFFFB4AB),
-          onError: Colors.black,
-          inverseSurface: Colors.white,
-          onInverseSurface: Colors.black,
-        );
-    return _build(scheme, AppDesign.highContrastDark, highContrast: true);
   }
 
   static ThemeData _build(

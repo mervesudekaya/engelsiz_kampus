@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../backend/backend_mode.dart';
 import '../../backend/backend_providers.dart';
 import '../../core/router/app_routes.dart';
+import '../../core/services/announcer.dart';
 import '../../core/services/service_providers.dart';
 import '../../core/settings/app_settings.dart';
 import '../../core/widgets/status_line.dart';
@@ -18,6 +19,12 @@ const safetyNotice =
 
 /// "Sesi dene" ile okunan örnek cümle.
 const speechSample = 'Sesli yönlendirme örneği: on metre sonra sağa dönün.';
+
+/// Bir ayar değişince okunan sesli onay ("Titreşim açıldı." gibi).
+void _confirm(WidgetRef ref, String text) =>
+    ref.read(announcerProvider).say(text);
+
+String _onOff(bool value) => value ? 'açıldı' : 'kapatıldı';
 
 /// Profil sekmesindeki satırların açtığı ayar bölümleri.
 enum SettingsSection {
@@ -145,7 +152,10 @@ class _RouteSection extends ConsumerWidget {
         if (showHeader) const _Header('Rota'),
         SwitchListTile(
           value: settings.avoidStairs,
-          onChanged: controller.setAvoidStairs,
+          onChanged: (value) async {
+            await controller.setAvoidStairs(value);
+            _confirm(ref, 'Merdivenden kaçınma ${_onOff(value)}.');
+          },
           title: const Text('Merdivenden kesinlikle kaçın'),
           subtitle: Text(
             settings.avoidStairs
@@ -159,7 +169,10 @@ class _RouteSection extends ConsumerWidget {
         const _Header('Navigasyon'),
         SwitchListTile(
           value: settings.simulationMode,
-          onChanged: controller.setSimulationMode,
+          onChanged: (value) async {
+            await controller.setSimulationMode(value);
+            _confirm(ref, 'Simülasyon modu ${_onOff(value)}.');
+          },
           title: const Text('Simülasyon modu'),
           subtitle: Text(
             settings.simulationMode
@@ -189,7 +202,10 @@ class _AccessibilitySection extends ConsumerWidget {
         if (showHeader) const _Header('Görünüm'),
         SwitchListTile(
           value: settings.highContrast,
-          onChanged: controller.setHighContrast,
+          onChanged: (value) async {
+            await controller.setHighContrast(value);
+            _confirm(ref, 'Yüksek kontrast ${_onOff(value)}.');
+          },
           title: const Text('Yüksek kontrast'),
           subtitle: Text(
             settings.highContrast
@@ -214,8 +230,10 @@ class _AccessibilitySection extends ConsumerWidget {
         ),
         RadioGroup<double>(
           groupValue: settings.textScale,
-          onChanged: (value) {
-            if (value != null) controller.setTextScale(value);
+          onChanged: (value) async {
+            if (value == null) return;
+            await controller.setTextScale(value);
+            _confirm(ref, 'Yazı boyutu: ${textScaleOptions[value]}.');
           },
           child: Column(
             children: [
@@ -269,8 +287,10 @@ class _SoundSection extends ConsumerWidget {
         ),
         RadioGroup<SpeechRate>(
           groupValue: settings.speechRate,
-          onChanged: (value) {
-            if (value != null) controller.setSpeechRate(value);
+          onChanged: (value) async {
+            if (value == null) return;
+            await controller.setSpeechRate(value);
+            _confirm(ref, 'Konuşma hızı: ${value.label}.');
           },
           child: Column(
             children: [
@@ -324,7 +344,10 @@ class _VibrationSection extends ConsumerWidget {
         if (showHeader) const _Header('Titreşim'),
         SwitchListTile(
           value: settings.vibrationEnabled,
-          onChanged: controller.setVibrationEnabled,
+          onChanged: (value) async {
+            await controller.setVibrationEnabled(value);
+            _confirm(ref, 'Titreşim ${_onOff(value)}.');
+          },
           title: const Text('Titreşimli uyarılar'),
           subtitle: Text(
             settings.vibrationEnabled

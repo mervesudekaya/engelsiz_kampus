@@ -22,16 +22,13 @@ class EngelsizKampusApp extends ConsumerWidget {
       title: 'Engelsiz Kampüs',
       debugShowCheckedModeBanner: false,
       routerConfig: router,
-      themeMode: ThemeMode.system,
+      // Telefon karanlık modda olsa da uygulama açık zeminle açılır.
+      themeMode: ThemeMode.light,
       theme: settings.highContrast
           ? AppTheme.highContrastLight()
           : AppTheme.light(),
-      darkTheme: settings.highContrast
-          ? AppTheme.highContrastDark()
-          : AppTheme.dark(),
       // Sistemin yüksek kontrast ayarı açıkken de kullanılır.
       highContrastTheme: AppTheme.highContrastLight(),
-      highContrastDarkTheme: AppTheme.highContrastDark(),
       builder: (context, child) {
         // Uygulama içi yazı boyutu, sistem yazı boyutunun üzerine çarpılır.
         final systemScaler = MediaQuery.textScalerOf(context);

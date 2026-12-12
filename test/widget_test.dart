@@ -5,6 +5,7 @@ import 'package:engelsiz_kampus/core/router/app_routes.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'helpers/fakes.dart';
 import 'helpers/pump_app.dart';
 
 void main() {
@@ -157,6 +158,41 @@ void main() {
       await tester.tap(find.text('Büyük (%130)'));
       await tester.pumpAndSettle();
       expect(prefs.getDouble('textScale'), 1.3);
+    });
+
+    testWidgets('her değişiklikten sonra sesli onay okunur', (tester) async {
+      final speech = FakeSpeechEngine();
+      await pumpApp(tester, size: const Size(400, 1400), speech: speech);
+      await goTo(tester, AppRoutes.settings);
+
+      await tester.tap(find.text('Merdivenden kesinlikle kaçın'));
+      await tester.pumpAndSettle();
+      expect(speech.spoken.last, 'Merdivenden kaçınma açıldı.');
+
+      await tester.tap(find.text('Yüksek kontrast'));
+      await tester.pumpAndSettle();
+      expect(speech.spoken.last, 'Yüksek kontrast açıldı.');
+
+      await tester.tap(find.text('Büyük (%130)'));
+      await tester.pumpAndSettle();
+      expect(speech.spoken.last, 'Yazı boyutu: Büyük.');
+    });
+  });
+
+  group('Tema', () {
+    testWidgets('telefon karanlık modda olsa da uygulama açık zeminli', (
+      tester,
+    ) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      await pumpApp(tester);
+      final scaffold = tester.element(find.byType(Scaffold).last);
+      final theme = Theme.of(scaffold);
+      expect(theme.brightness, Brightness.light);
+      expect(
+        theme.scaffoldBackgroundColor.computeLuminance(),
+        greaterThan(0.9),
+      );
     });
   });
 
