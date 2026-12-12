@@ -28,6 +28,14 @@ String accessDenialText(Panel panel, AccessDenial denial) =>
       (Panel.volunteer, AccessDenial.noRole) =>
         'Hesabında gönüllü rolü tanımlı değil. Gönüllü rolü kampüs '
             'yönetimi tarafından verilir.',
+      (Panel.volunteer, AccessDenial.suspended) =>
+        'Gönüllü hesabın Engelli Öğrenci Birimi tarafından pasife alındı. '
+            'Bu sürede sana yardım talebi gelmez. Bilgi için birimle '
+            'iletişime geç.',
+      // Yönetici hesabı pasife alınamaz; yine de açık bir metin.
+      (Panel.admin, AccessDenial.suspended) =>
+        'Bu hesap pasife alınmış. Bilgi için kampüs yönetimiyle iletişime '
+            'geç.',
       (Panel.admin, AccessDenial.notSignedIn) =>
         'Bu ekran yalnızca yöneticiler içindir. Kurum mailinle '
             '(@kastamonu.edu.tr) giriş yap.',
@@ -97,6 +105,7 @@ class _AccessDeniedViewState extends ConsumerState<AccessDeniedView> {
   Widget build(BuildContext context) {
     final message = _message;
     final verify = widget.denial == AccessDenial.notVerified;
+    final suspended = widget.denial == AccessDenial.suspended;
     final signInSlug = widget.panel == Panel.admin ? 'yonetici' : 'gonullu';
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -131,7 +140,7 @@ class _AccessDeniedViewState extends ConsumerState<AccessDeniedView> {
             ),
             child: const Text('Doğrulama mailini yeniden gönder'),
           ),
-        ] else
+        ] else if (!suspended)
           FilledButton(
             onPressed: () => context.push(AppRoutes.signInAs(signInSlug)),
             style: FilledButton.styleFrom(

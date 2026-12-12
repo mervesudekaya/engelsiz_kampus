@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/data/campus_graph_provider.dart';
 import '../models/campus_graph.dart';
+import 'admin/volunteer_directory.dart';
 import 'auth/auth_service.dart';
 import 'backend_mode.dart';
 import 'help/help_service.dart';
@@ -121,6 +122,17 @@ final helpServiceProvider = Provider<HelpService>((ref) {
   return LocalHelpService(
     requests: local.helpRequests,
     locations: local.helpLocations,
+  );
+});
+
+/// Yönetici: gönüllü listesi ve pasife alma.
+final volunteerDirectoryProvider = Provider<VolunteerDirectory>((ref) {
+  if (_isFirebase(ref)) {
+    return FirebaseVolunteerDirectory(FirebaseFirestore.instance);
+  }
+  return DemoVolunteerDirectory(
+    auth: ref.watch(authServiceProvider),
+    simulated: () => ref.read(demoSimulatedVolunteersProvider),
   );
 });
 

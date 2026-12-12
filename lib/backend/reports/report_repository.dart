@@ -27,16 +27,29 @@ abstract class ReportRepository {
   /// Yönetici: kontrol bekleyen bildirimler, eskiden yeniye.
   Stream<List<ObstacleReport>> watchPending();
 
+  /// Yönetici: son kararlar (onay / ret), yeniden eskiye. Kimin karar
+  /// verdiği ve açıklaması görünür.
+  Stream<List<ObstacleReport>> watchReviewed({required DateTime since});
+
   /// Yönetici onayı. [closesEdge] ve bildirimde kenar varsa engel
   /// active_obstacles'a yazılır ve [duration] sonra kendiliğinden pasifleşir.
+  /// Kararı verenin uid'i, adı ([reviewerName]) ve açıklaması ([note])
+  /// bildirime kaydedilir.
   Future<void> approve(
     ObstacleReport report, {
     required String adminUid,
     required Duration duration,
     required bool closesEdge,
+    String? note,
+    String? reviewerName,
   });
 
-  Future<void> reject(ObstacleReport report, {required String adminUid});
+  Future<void> reject(
+    ObstacleReport report, {
+    required String adminUid,
+    String? note,
+    String? reviewerName,
+  });
 
   /// Tüm kullanıcılar: yönetici onaylı engeller (süresi dolmuşlar dahil;
   /// süre kontrolü [ActiveObstacle.isActiveAt] ile istemcide yapılır).
@@ -48,6 +61,25 @@ abstract class ReportRepository {
 
 List<ObstacleReport> _sorted(Iterable<ObstacleReport> reports) =>
     reports.toList()..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+
+List<ObstacleReport> _newestReviewFirst(Iterable<ObstacleReport> reports) =>
+    reports.toList()..sort(
+      (a, b) =>
+          (b.reviewedAt ?? b.createdAt).compareTo(a.reviewedAt ?? a.createdAt),
+    );
+
+/// Açıklama: boşluklar kırpılır, boşsa yazılmaz, en çok 300 karakter.
+String? cleanReviewNote(String? note) {
+  final t = note?.trim();
+  if (t == null || t.isEmpty) return null;
+  return t.length > 300 ? t.substring(0, 300) : t;
+}
+
+String? _cleanName(String? name) {
+  final t = name?.trim();
+  if (t == null || t.isEmpty) return null;
+  return t.length > 80 ? t.substring(0, 80) : t;
+}
 
 ActiveObstacle _obstacleFor(
   ObstacleReport report,
@@ -108,14 +140,29 @@ class FirebaseReportRepository implements ReportRepository {
       );
 
   @override
+  Stream<List<ObstacleReport>> watchReviewed({required DateTime since}) =>
+      _reports
+          .where('reviewedAt', isGreaterThanOrEqualTo: since)
+          .snapshots()
+          .map(
+            (s) => _newestReviewFirst(
+              s.docs.map((d) => ObstacleReport.fromFirestore(d.id, d.data())),
+            ),
+          );
+
+  @override
   Future<void> approve(
     ObstacleReport report, {
     required String adminUid,
     required Duration duration,
     required bool closesEdge,
+    String? note,
+    String? reviewerName,
   }) async {
     final now = _now();
     final closes = closesEdge && report.edgeId != null;
+    final cleanNote = cleanReviewNote(note);
+    final name = _cleanName(reviewerName);
     final batch = _db.batch()
       ..update(_reports.doc(report.id), {
         'status': ReportStatus.approved.name,
@@ -123,6 +170,8 @@ class FirebaseReportRepository implements ReportRepository {
         'reviewedAt': now,
         'expiresAt': now.add(duration),
         'closesEdge': closes,
+        'reviewNote': ?cleanNote,
+        'reviewerName': ?name,
       });
     if (closes) {
       batch.set(
@@ -134,12 +183,22 @@ class FirebaseReportRepository implements ReportRepository {
   }
 
   @override
-  Future<void> reject(ObstacleReport report, {required String adminUid}) =>
-      _reports.doc(report.id).update({
-        'status': ReportStatus.rejected.name,
-        'reviewedBy': adminUid,
-        'reviewedAt': _now(),
-      });
+  Future<void> reject(
+    ObstacleReport report, {
+    required String adminUid,
+    String? note,
+    String? reviewerName,
+  }) {
+    final cleanNote = cleanReviewNote(note);
+    final name = _cleanName(reviewerName);
+    return _reports.doc(report.id).update({
+      'status': ReportStatus.rejected.name,
+      'reviewedBy': adminUid,
+      'reviewedAt': _now(),
+      'reviewNote': ?cleanNote,
+      'reviewerName': ?name,
+    });
+  }
 
   @override
   Stream<List<ActiveObstacle>> watchActiveObstacles() => _obstacles
@@ -192,11 +251,23 @@ class LocalReportRepository implements ReportRepository {
   );
 
   @override
+  Stream<List<ObstacleReport>> watchReviewed({required DateTime since}) =>
+      reports.watch(
+        (items) => _newestReviewFirst(
+          items.values.where(
+            (r) => r.reviewedAt != null && !r.reviewedAt!.isBefore(since),
+          ),
+        ),
+      );
+
+  @override
   Future<void> approve(
     ObstacleReport report, {
     required String adminUid,
     required Duration duration,
     required bool closesEdge,
+    String? note,
+    String? reviewerName,
   }) async {
     final now = _now();
     final closes = closesEdge && report.edgeId != null;
@@ -208,6 +279,8 @@ class LocalReportRepository implements ReportRepository {
         at: now,
         expiresAt: now.add(duration),
         closesEdge: closes,
+        note: cleanReviewNote(note),
+        reviewerName: _cleanName(reviewerName),
       ),
     );
     if (closes) {
@@ -216,13 +289,20 @@ class LocalReportRepository implements ReportRepository {
   }
 
   @override
-  Future<void> reject(ObstacleReport report, {required String adminUid}) async {
+  Future<void> reject(
+    ObstacleReport report, {
+    required String adminUid,
+    String? note,
+    String? reviewerName,
+  }) async {
     reports.put(
       report.id,
       report.reviewed(
         status: ReportStatus.rejected,
         reviewerUid: adminUid,
         at: _now(),
+        note: cleanReviewNote(note),
+        reviewerName: _cleanName(reviewerName),
       ),
     );
   }

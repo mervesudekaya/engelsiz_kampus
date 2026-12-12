@@ -892,4 +892,235 @@ Future<void> main() async {
       expect(await student.get('volunteer_presence/vol1'), allowed);
     });
   });
+
+  group('yönetici paneli', skip: skip, () {
+    final staffNoRole = Client.as('staff2',
+        anonymous: false, email: 'staff2@kastamonu.edu.tr', verified: true);
+    final adminUnverified = Client.as('admin3',
+        anonymous: false, email: 'admin3@kastamonu.edu.tr');
+    final suspend = {
+      'suspended': true,
+      'suspendedBy': 'admin1',
+      'suspendedAt': now,
+    };
+
+    setUp(() async {
+      if (!running) return;
+      await Client.owner.create('users/staff2', userDoc('user'));
+      await Client.owner.create('users/admin3', userDoc('admin'));
+      await Client.owner.create('users/stu1', userDoc('user'));
+    });
+
+    test('kullanıcı mailini ve doğrulama durumunu yalnızca token\'daki '
+        'değerle yazar; pasiflik alanını yazamaz', () async {
+      expect(
+          await volunteer.update('users/vol1', {
+            'email': 'vol1@ogr.kastamonu.edu.tr',
+            'emailVerified': true,
+          }),
+          allowed);
+      expect(
+          await volunteer.update(
+              'users/vol1', {'email': 'baskasi@ogr.kastamonu.edu.tr'}),
+          denied);
+      expect(await student.update('users/stu1', {'emailVerified': true}),
+          denied);
+      expect(
+          await volunteer.update('users/vol1',
+              {'suspended': false, 'suspendedBy': 'vol1', 'suspendedAt': now}),
+          denied);
+    });
+
+    test('yönetici gönüllüleri listeler; gönüllü, öğrenci ve rolsüz '
+        'personel listeleyemez', () async {
+      expect(await admin.queryEquals('users', 'role', 'volunteer'), allowed);
+      expect(
+          await volunteer.queryEquals('users', 'role', 'volunteer'), denied);
+      expect(await student.queryEquals('users', 'role', 'volunteer'), denied);
+      expect(
+          await staffNoRole.queryEquals('users', 'role', 'volunteer'), denied);
+      expect(await adminUnverified.queryEquals('users', 'role', 'volunteer'),
+          denied);
+    });
+
+    test('yetkisiz kullanıcı gönüllüyü pasife alamaz; yönetici alır ve '
+        'kimin aldığı kaydedilir', () async {
+      for (final (who, by) in [
+        (volunteer2, 'vol2'),
+        (student, 'stu1'),
+        (staffNoRole, 'staff2'),
+        (adminUnverified, 'admin3'),
+        (anon, 'anon1'),
+      ]) {
+        expect(
+            await who.update('users/vol1', {...suspend, 'suspendedBy': by}),
+            denied,
+            reason: by);
+      }
+      // Başkası adına kaydedemez.
+      expect(
+          await admin.update('users/vol1', {...suspend, 'suspendedBy': 'x'}),
+          denied);
+      // Rol değiştiremez, gönüllü olmayanı pasife alamaz.
+      expect(await admin.update('users/vol1', {...suspend, 'role': 'user'}),
+          denied);
+      expect(await admin.update('users/stu1', suspend), denied);
+      expect(
+          await admin.update('users/vol1', {...suspend, 'isAvailable': false}),
+          allowed);
+    });
+
+    test('pasif gönüllü müsait olamaz, talep göremez ve kabul edemez; '
+        'kendini yeniden etkinleştiremez', () async {
+      await student.create('help_requests/h1', helpDoc('stu1'));
+      await volunteer.create('volunteer_presence/vol1',
+          {'available': true, 'updatedAt': now});
+      expect(await admin.update('users/vol1', suspend), allowed);
+      // Yönetici müsait sayaçtan düşürür.
+      expect(
+          await admin.update('volunteer_presence/vol1',
+              {'available': true, 'updatedAt': now}),
+          denied);
+      expect(
+          await admin.update('volunteer_presence/vol1',
+              {'available': false, 'updatedAt': now}),
+          allowed);
+      expect(
+          await volunteer.update('volunteer_presence/vol1',
+              {'available': true, 'updatedAt': now}),
+          denied);
+      expect(await volunteer.get('help_requests/h1'), denied);
+      expect(
+          await volunteer.update('help_requests/h1',
+              {'status': 'accepted', 'acceptedBy': 'vol1', 'acceptedAt': now}),
+          denied);
+      expect(
+          await volunteer.update('users/vol1', {
+            'suspended': false,
+            'suspendedBy': 'vol1',
+            'suspendedAt': now,
+          }),
+          denied);
+      // Yönetici yeniden etkinleştirir.
+      expect(
+          await admin.update('users/vol1', {...suspend, 'suspended': false}),
+          allowed);
+      expect(
+          await volunteer.update('help_requests/h1',
+              {'status': 'accepted', 'acceptedBy': 'vol1', 'acceptedAt': now}),
+          allowed);
+    });
+
+    test('yönetici tüm talepleri okur; gönüllü ve öğrenci tarih '
+        'sorgusuyla tüm talepleri okuyamaz', () async {
+      await student.create('help_requests/h1', helpDoc('stu1'));
+      final since = [('createdAt', 'GREATER_THAN_OR_EQUAL', DateTime(2020))];
+      expect(await admin.query('help_requests', since), allowed);
+      expect(await volunteer.query('help_requests', since), denied);
+      expect(await student.query('help_requests', since), denied);
+      expect(await staffNoRole.query('help_requests', since), denied);
+    });
+
+    test('"İlgileniyorum": yönetici birime düşen talebi üstlenir ve kendisi '
+        'kabul eden olarak kaydedilir', () async {
+      await student.create(
+          'help_requests/h1', {...helpDoc('stu1'), 'stage': 'staff'});
+      final claim = {
+        'status': 'accepted',
+        'acceptedBy': 'admin1',
+        'acceptedAt': now,
+        'volunteerName': 'Engelli Öğrenci Birimi',
+        'claimedByStaff': true,
+      };
+      // Gönüllü "birim" gibi üstlenemez.
+      expect(
+          await volunteer.update('help_requests/h1',
+              {...claim, 'acceptedBy': 'vol1'}),
+          denied);
+      // Başkası adına üstlenilemez.
+      expect(
+          await admin.update(
+              'help_requests/h1', {...claim, 'acceptedBy': 'vol1'}),
+          denied);
+      expect(await admin.update('help_requests/h1', claim), allowed);
+      // Artık başka biri kabul edemez.
+      expect(
+          await volunteer.update('help_requests/h1',
+              {'status': 'accepted', 'acceptedBy': 'vol1', 'acceptedAt': now}),
+          denied);
+      // Personel konumu paylaşılırsa okur, yardımı tamamlar.
+      await student.create('help_locations/h1', locationDoc('stu1', 'admin1'));
+      expect(await admin.get('help_locations/h1'), allowed);
+      expect(
+          await admin.update(
+              'help_requests/h1', {'status': 'completed', 'closedAt': now}),
+          allowed);
+    });
+
+    test('birime düşmemiş talep "birim" olarak üstlenilemez', () async {
+      await student.create(
+          'help_requests/h1', {...helpDoc('stu1'), 'stage': 'all'});
+      expect(
+          await admin.update('help_requests/h1', {
+            'status': 'accepted',
+            'acceptedBy': 'admin1',
+            'acceptedAt': now,
+            'claimedByStaff': true,
+          }),
+          denied);
+    });
+
+    test('engel kararı: kim karar verdi ve açıklama kaydedilir; yetkisiz '
+        'kullanıcı karar veremez', () async {
+      await anon.create('reports/r1', reportDoc('anon1'));
+      final decision = {
+        'status': 'rejected',
+        'reviewedBy': 'admin1',
+        'reviewedAt': now,
+        'reviewerName': 'Birim Personeli',
+        'reviewNote': 'Yerinde kontrol edildi, engel yok.',
+      };
+      for (final (who, by) in [
+        (volunteer, 'vol1'),
+        (student, 'stu1'),
+        (staffNoRole, 'staff2'),
+        (adminUnverified, 'admin3'),
+      ]) {
+        expect(
+            await who.update('reports/r1', {...decision, 'reviewedBy': by}),
+            denied,
+            reason: by);
+      }
+      expect(
+          await admin.update(
+              'reports/r1', {...decision, 'reviewNote': 'x' * 301}),
+          denied);
+      expect(
+          await admin.update('reports/r1', {...decision, 'reviewedBy': 'x'}),
+          denied);
+      expect(await admin.update('reports/r1', decision), allowed);
+      // Karar bir kez verilir.
+      expect(
+          await admin.update('reports/r1', {...decision, 'status': 'approved'}),
+          denied);
+    });
+
+    test('onayda bitiş tarihi zorunlu', () async {
+      await anon.create('reports/r1', reportDoc('anon1'));
+      final approve = {
+        'status': 'approved',
+        'reviewedBy': 'admin1',
+        'reviewedAt': now,
+        'closesEdge': false,
+      };
+      expect(await admin.update('reports/r1', approve), denied);
+      expect(
+          await admin.update('reports/r1', {
+            ...approve,
+            'expiresAt': now.add(const Duration(days: 3)),
+            'reviewNote': 'Kazı üç gün sürecek.',
+          }),
+          allowed);
+    });
+  });
 }

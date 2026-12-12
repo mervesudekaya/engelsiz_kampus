@@ -410,6 +410,26 @@ void main() {
       expect(helpStatusSentence(base), isNot(contains(RegExp(r'\d{7,}'))));
     });
 
+    test('personel "İlgileniyorum" deyince öğrenciye birim kabul etti '
+        'denir ve konum yalnızca personelle paylaşılır', () async {
+      final session = c.read(helpSessionProvider.notifier);
+      await session.start(HelpType.lost);
+      final id = c.read(helpSessionProvider).request!.id;
+      final local = c.read(localBackendProvider);
+      await c.read(helpServiceProvider).updateStage(id, stage: HelpStage.staff);
+      await pumpEventQueue();
+      expect(
+        await c.read(helpServiceProvider).claimForStaff(id, 'demo-yonetici'),
+        AcceptOutcome.accepted,
+      );
+      await pumpEventQueue();
+      expect(
+        speech.spoken.last,
+        startsWith('Demo: Engelli Öğrenci Birimi yardım talebini kabul etti'),
+      );
+      expect(local.helpLocations[id]!.volunteerUid, 'demo-yonetici');
+    });
+
     test('gönüllü bulunamazsa süresi dolar; "yolda" denmez', () async {
       config = const HelpEscalationConfig(
         nearbyStageDuration: Duration(milliseconds: 10),

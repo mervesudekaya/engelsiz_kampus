@@ -65,9 +65,17 @@ service cloud.firestore {
       return signedIn() && emailVerified() && hasStaffEmail() && role() == 'admin';
     }
 
+    // Engelli Öğrenci Birimi gönüllüyü pasife aldıysa (users/{uid}.suspended)
+    // gönüllü yetkileri kalkar.
+    function suspended() {
+      return exists(userPath(uid()))
+        && get(userPath(uid())).data.get('suspended', false) == true;
+    }
+
     function isVolunteer() {
       return isAdmin()
-        || (signedIn() && emailVerified() && hasStudentEmail() && role() == 'volunteer');
+        || (signedIn() && emailVerified() && hasStudentEmail()
+            && role() == 'volunteer' && !suspended());
     }
 
     // "Yardım İste": öğrenci maili ile giriş (yönetici de talep açabilir).
@@ -95,6 +103,13 @@ service cloud.firestore {
 
     // ---------- users ----------
 
+    // Yönetici panelindeki gönüllü listesi için kullanıcı kendi mailini ve
+    // doğrulama durumunu yazar; ikisi de token'dakiyle aynı olmalı.
+    function honestProfile(data) {
+      return (!('email' in data) || data.email == authEmail())
+        && (!('emailVerified' in data) || data.emailVerified == emailVerified());
+    }
+
     match /users/{userId} {
       allow read: if signedIn() && (uid() == userId || isAdmin());
 
@@ -102,15 +117,30 @@ service cloud.firestore {
       allow create: if signedIn() && uid() == userId
         && incoming().role == 'user'
         && incoming().keys().hasOnly(
-             ['role', 'displayName', 'isAvailable', 'pushId', 'createdAt', 'updatedAt'])
-        && optionalString(incoming(), 'displayName', 80);
-
-      // Rol alanı HİÇBİR istemci tarafından değiştirilemez.
-      allow update: if signedIn() && uid() == userId
-        && onlyChanges(['displayName', 'isAvailable', 'pushId', 'updatedAt'])
+             ['role', 'displayName', 'isAvailable', 'pushId', 'createdAt', 'updatedAt',
+              'email', 'emailVerified'])
         && optionalString(incoming(), 'displayName', 80)
-        && optionalString(incoming(), 'pushId', 400)
-        && (!('isAvailable' in incoming()) || incoming().isAvailable is bool);
+        && honestProfile(incoming());
+
+      // Rol ve pasiflik alanları kullanıcı tarafından değiştirilemez.
+      allow update: if (signedIn() && uid() == userId
+          && onlyChanges(['displayName', 'isAvailable', 'pushId', 'updatedAt',
+               'email', 'emailVerified'])
+          && optionalString(incoming(), 'displayName', 80)
+          && optionalString(incoming(), 'pushId', 400)
+          && (!('isAvailable' in incoming()) || incoming().isAvailable is bool)
+          && honestProfile(incoming()))
+        // Yönetici bir gönüllüyü pasife alır / yeniden etkinleştirir; kim ve
+        // ne zaman kaydedilir. Rol yine değiştirilemez.
+        || (isAdmin()
+          && resource.data.role == 'volunteer'
+          && onlyChanges(['suspended', 'suspendedBy', 'suspendedAt', 'isAvailable'])
+          && incoming().suspended is bool
+          && incoming().suspendedBy == uid()
+          && incoming().suspendedAt is timestamp
+          && (!('isAvailable' in incoming())
+              || incoming().isAvailable == resource.data.get('isAvailable', false)
+              || incoming().isAvailable == false));
 
       allow delete: if false;
     }
@@ -126,13 +156,18 @@ service cloud.firestore {
     // isteyebilenler ve gönüllüler okur.
     match /volunteer_presence/{userId} {
       allow read: if canRequestHelp() || isVolunteer();
-      allow create, update: if isVolunteer() && uid() == userId
-        && incoming().keys().hasOnly(['available', 'updatedAt',
-             'approxLatitude', 'approxLongitude'])
-        && incoming().available is bool
-        && incoming().updatedAt is timestamp
-        && optionalNumber(incoming(), 'approxLatitude')
-        && optionalNumber(incoming(), 'approxLongitude');
+      allow create, update: if (isVolunteer() && uid() == userId
+          && incoming().keys().hasOnly(['available', 'updatedAt',
+               'approxLatitude', 'approxLongitude'])
+          && incoming().available is bool
+          && incoming().updatedAt is timestamp
+          && optionalNumber(incoming(), 'approxLatitude')
+          && optionalNumber(incoming(), 'approxLongitude'))
+        // Yönetici pasife aldığı gönüllüyü müsait sayaçtan düşürür.
+        || (isAdmin()
+          && incoming().keys().hasOnly(['available', 'updatedAt'])
+          && incoming().available == false
+          && incoming().updatedAt is timestamp);
       allow delete: if false;
     }
 
@@ -170,11 +205,17 @@ service cloud.firestore {
         && (resource == null || resource.data.reporterUid == uid() || isAdmin());
 
       // Yalnızca yönetici, yalnızca bekleyen bildirimi karara bağlar.
+      // Kimin karar verdiği (uid ve ad) ve kısa açıklama kaydedilir.
       allow update: if isAdmin()
         && resource.data.status == 'pending'
         && incoming().status in ['approved', 'rejected']
         && incoming().reviewedBy == uid()
-        && onlyChanges(['status', 'reviewedBy', 'reviewedAt', 'expiresAt', 'closesEdge']);
+        && incoming().reviewedAt is timestamp
+        && optionalString(incoming(), 'reviewNote', 300)
+        && optionalString(incoming(), 'reviewerName', 80)
+        && (incoming().status != 'approved' || incoming().expiresAt is timestamp)
+        && onlyChanges(['status', 'reviewedBy', 'reviewedAt', 'expiresAt', 'closesEdge',
+             'reviewNote', 'reviewerName']);
 
       allow delete: if false;
     }
@@ -282,8 +323,13 @@ service cloud.firestore {
               || (incoming().etaMinutes is int
                   && incoming().etaMinutes >= 1
                   && incoming().etaMinutes <= 120))
+          // "İlgileniyorum": yalnızca yönetici, yalnızca birime düşen talep.
+          && (!('claimedByStaff' in incoming())
+              || (incoming().claimedByStaff == true
+                  && isAdmin()
+                  && resource.data.stage == 'staff'))
           && onlyChanges(['status', 'acceptedBy', 'acceptedAt',
-               'volunteerName', 'etaMinutes']))
+               'volunteerName', 'etaMinutes', 'claimedByStaff']))
         // 1b) Gönüllü "Şu an müsait değilim" der: yalnızca kendini
         //     reddedenler listesine ekler.
         || (isVolunteer()
@@ -323,8 +369,10 @@ service cloud.firestore {
           && !('etaMinutes' in incoming())
           && !('departedAt' in incoming())
           && !('arrivedAt' in incoming())
+          && !('claimedByStaff' in incoming())
           && onlyChanges(['status', 'acceptedBy', 'declinedBy', 'acceptedAt',
-               'volunteerName', 'etaMinutes', 'departedAt', 'arrivedAt']))
+               'volunteerName', 'etaMinutes', 'departedAt', 'arrivedAt',
+               'claimedByStaff']))
         // 3c) Kabul eden gönüllü "yola çıktı" / "yanına vardı" zamanını
         //     bir kez yazar.
         || (resource.data.acceptedBy == uid()

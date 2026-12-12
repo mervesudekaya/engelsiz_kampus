@@ -270,6 +270,7 @@ void main() {
           find.text(accessDenialText(Panel.admin, denial)),
           findsOneWidget,
         );
+        expect(find.text('Cevapsız yardım talepleri'), findsNothing);
         expect(find.text('Bekleyen bildirimler'), findsNothing);
       });
     }
@@ -278,7 +279,7 @@ void main() {
       await pumpAs(tester, account(email: staff, role: UserRole.admin));
       await goTo(tester, AppRoutes.admin);
       expect(find.byType(AccessDeniedView), findsNothing);
-      expect(find.text('Bekleyen bildirimler'), findsOneWidget);
+      expect(find.text('Cevapsız yardım talepleri'), findsOneWidget);
     });
   });
 }

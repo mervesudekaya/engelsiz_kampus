@@ -61,6 +61,12 @@ class ObstacleReport {
   /// Onaylanırken "yol tamamen kapalı" seçildi mi?
   final bool? closesEdge;
 
+  /// Personelin karar açıklaması (isteğe bağlı, kısa).
+  final String? reviewNote;
+
+  /// Kararı veren personelin adı / maili (uid [reviewedBy]'da).
+  final String? reviewerName;
+
   const ObstacleReport({
     required this.id,
     required this.reporterUid,
@@ -78,6 +84,8 @@ class ObstacleReport {
     this.reviewedAt,
     this.expiresAt,
     this.closesEdge,
+    this.reviewNote,
+    this.reviewerName,
   });
 
   bool get hasLocation => latitude != null && longitude != null;
@@ -99,6 +107,8 @@ class ObstacleReport {
     if (reviewedAt != null) 'reviewedAt': reviewedAt,
     if (expiresAt != null) 'expiresAt': expiresAt,
     if (closesEdge != null) 'closesEdge': closesEdge,
+    if (reviewNote != null) 'reviewNote': reviewNote,
+    if (reviewerName != null) 'reviewerName': reviewerName,
   };
 
   factory ObstacleReport.fromFirestore(String id, Map<String, Object?> d) =>
@@ -127,6 +137,8 @@ class ObstacleReport {
         reviewedAt: parseDate(d['reviewedAt']),
         expiresAt: parseDate(d['expiresAt']),
         closesEdge: d['closesEdge'] as bool?,
+        reviewNote: d['reviewNote'] as String?,
+        reviewerName: d['reviewerName'] as String?,
       );
 
   /// Yerel kuyruk için (shared_preferences, JSON).
@@ -141,6 +153,8 @@ class ObstacleReport {
     required DateTime at,
     DateTime? expiresAt,
     bool? closesEdge,
+    String? note,
+    String? reviewerName,
   }) => ObstacleReport(
     id: id,
     reporterUid: reporterUid,
@@ -158,6 +172,8 @@ class ObstacleReport {
     reviewedAt: at,
     expiresAt: expiresAt,
     closesEdge: closesEdge,
+    reviewNote: note,
+    reviewerName: reviewerName,
   );
 }
 

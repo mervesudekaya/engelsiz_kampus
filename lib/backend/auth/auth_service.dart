@@ -124,7 +124,30 @@ class FirebaseAuthService implements AuthService {
       emailVerified: user.emailVerified,
       displayName: name ?? user.displayName,
       isAvailable: available,
+      suspended: AppUser.suspendedFrom(data),
     );
+  }
+
+  /// Yönetici panelindeki gönüllü listesi mail ve doğrulama durumunu
+  /// users/{uid}'den okur: değerler kullanıcının kendi oturumundan yazılır
+  /// (kurallar token'daki değerle aynı olmasını şart koşar).
+  Future<void> _syncProfile(User user, Map<String, Object?>? data) async {
+    final email = user.email;
+    if (user.isAnonymous || email == null || data == null) return;
+    final normalized = normalizeEmail(email);
+    if (data['email'] == normalized &&
+        data['emailVerified'] == user.emailVerified) {
+      return;
+    }
+    try {
+      await _userDoc(user.uid).update({
+        'email': normalized,
+        'emailVerified': user.emailVerified,
+        'updatedAt': DateTime.now(),
+      });
+    } on FirebaseException {
+      // Liste bilgisi; yazılamazsa giriş yine sürer.
+    }
   }
 
   /// Oturumdaki kullanıcıyı belgesiyle birlikte okur ve [_current]'ı
@@ -133,6 +156,7 @@ class FirebaseAuthService implements AuthService {
   Future<AppUser?> _load(User? user) async {
     if (user == null) return _current = null;
     final snap = await _userDoc(user.uid).get();
+    await _syncProfile(user, snap.data());
     return _current = _toAppUser(user, snap.data());
   }
 
@@ -348,6 +372,9 @@ class DemoAuthService implements AuthService {
   final _availability = <String, bool>{};
   final _positions = <String, (double, double)>{};
 
+  /// Demo: yöneticinin pasife aldığı gönüllüler.
+  final suspendedUids = <String>{};
+
   /// Demo: bu telefondaki demo kişilerine ek olarak "müsait" sayılan
   /// simüle gönüllüler (kademeli destek aşamaları denensin diye).
   List<VolunteerPresence> Function() simulatedVolunteers = () => const [];
@@ -361,7 +388,25 @@ class DemoAuthService implements AuthService {
     emailVerified: role != UserRole.user,
     displayName: 'Demo ${role.label.toLowerCase()}',
     isAvailable: _availability[demoUids[role]] ?? false,
+    suspended: suspendedUids.contains(demoUids[role]),
   );
+
+  /// Demo: yönetici bir gönüllüyü pasife alır / yeniden etkinleştirir.
+  /// Pasif gönüllü müsait sayılmaz.
+  void setSuspended(String uid, bool value) {
+    if (value) {
+      suspendedUids.add(uid);
+      _availability[uid] = false;
+    } else {
+      suspendedUids.remove(uid);
+    }
+    if (_current.uid == uid) {
+      _emit(
+        _current.copyWith(suspended: value, isAvailable: value ? false : null),
+      );
+    }
+    _presenceController.add(null);
+  }
 
   @override
   AppUser get currentUser => _current;
@@ -457,19 +502,23 @@ class DemoAuthService implements AuthService {
   @override
   Future<List<VolunteerPresence>> availableVolunteers() async => [
     for (final role in [UserRole.volunteer, UserRole.admin])
-      if (_availability[demoUids[role]] ?? false)
+      if ((_availability[demoUids[role]] ?? false) &&
+          !suspendedUids.contains(demoUids[role]))
         VolunteerPresence(
           uid: demoUids[role]!,
           approxLatitude: _positions[demoUids[role]]?.$1,
           approxLongitude: _positions[demoUids[role]]?.$2,
         ),
-    ...simulatedVolunteers(),
+    for (final v in simulatedVolunteers())
+      if (!suspendedUids.contains(v.uid)) v,
   ];
 
   VolunteerAvailability get _availabilityNow => VolunteerAvailability(
     count: [
       for (final role in [UserRole.volunteer, UserRole.admin])
-        if (_availability[demoUids[role]] ?? false) role,
+        if ((_availability[demoUids[role]] ?? false) &&
+            !suspendedUids.contains(demoUids[role]))
+          role,
     ].length,
     offline: isOffline(),
   );

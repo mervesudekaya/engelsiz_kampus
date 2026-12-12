@@ -181,3 +181,13 @@ Future<void> goHome(WidgetTester tester) async {
 /// "Back" ipucunu arar; uygulama Türkçe olduğu için ipucu "Geri".)
 Future<void> pageBackTr(WidgetTester tester) =>
     tester.tap(find.byType(BackButton).first);
+
+/// Yönetici panelinde bir sekmeyi açar (Özet, Talepler, Bildirimler,
+/// Gönüllüler).
+Future<void> openAdminTab(WidgetTester tester, String label) async {
+  final tab = find.widgetWithText(Tab, label);
+  await tester.ensureVisible(tab);
+  await tester.pumpAndSettle();
+  await tester.tap(tab);
+  await tester.pumpAndSettle();
+}

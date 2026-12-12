@@ -77,7 +77,19 @@ abstract class HelpService {
   /// Talep sahibi: kesin konumunu kabul eden gönüllüyle paylaşır.
   Future<void> shareLocation(HelpLocation location);
   Stream<HelpLocation?> watchLocation(String requestId);
+
+  /// Yönetici: [since]'den beri açılan tüm talepler (her durumda).
+  Stream<List<HelpRequest>> watchForStaff({required DateTime since});
+
+  /// Yönetici: birime düşen (aşaması "staff", hâlâ açık) talebi
+  /// "İlgileniyorum" diyerek üstlenir. Personel kabul eden olarak
+  /// kaydedilir; talep sahibine "Engelli Öğrenci Birimi kabul etti" denir.
+  /// Başka aşamadaki talep için [AcceptOutcome.notOffered] döner.
+  Future<AcceptOutcome> claimForStaff(String requestId, String staffUid);
 }
+
+/// Personel üstlenince talep sahibine okunan ad.
+const staffClaimName = 'Engelli Öğrenci Birimi';
 
 List<HelpRequest> _byDate(Iterable<HelpRequest> items) =>
     items.toList()..sort((a, b) => a.createdAt.compareTo(b.createdAt));
@@ -152,6 +164,7 @@ class FirebaseHelpService implements HelpService {
           'etaMinutes': FieldValue.delete(),
           'departedAt': FieldValue.delete(),
           'arrivedAt': FieldValue.delete(),
+          'claimedByStaff': FieldValue.delete(),
           'declinedBy': [...request.declinedBy, volunteerUid],
         })
         ..delete(_locations.doc(requestId));
@@ -283,6 +296,49 @@ class FirebaseHelpService implements HelpService {
   }
 
   @override
+  Stream<List<HelpRequest>> watchForStaff({required DateTime since}) =>
+      _requests
+          .where('createdAt', isGreaterThanOrEqualTo: since)
+          .snapshots()
+          .map(
+            (s) => _byDate(
+              s.docs.map((d) => HelpRequest.fromFirestore(d.id, d.data())),
+            ),
+          );
+
+  @override
+  Future<AcceptOutcome> claimForStaff(String requestId, String staffUid) async {
+    final ref = _requests.doc(requestId);
+    try {
+      return await _db.runTransaction((tx) async {
+        final snap = await tx.get(ref);
+        if (!snap.exists) return AcceptOutcome.notFound;
+        final request = HelpRequest.fromFirestore(snap.id, snap.data()!);
+        if (request.status != HelpStatus.open) {
+          return AcceptOutcome.alreadyTaken;
+        }
+        if (request.stage != HelpStage.staff ||
+            request.requesterUid == staffUid) {
+          return AcceptOutcome.notOffered;
+        }
+        tx.update(ref, {
+          'status': HelpStatus.accepted.name,
+          'acceptedBy': staffUid,
+          'acceptedAt': _now(),
+          'volunteerName': staffClaimName,
+          'claimedByStaff': true,
+        });
+        return AcceptOutcome.accepted;
+      });
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied' || e.code == 'aborted') {
+        return AcceptOutcome.alreadyTaken;
+      }
+      rethrow;
+    }
+  }
+
+  @override
   Future<void> shareLocation(HelpLocation location) =>
       _locations.doc(location.requestId).set(location.toFirestore());
 
@@ -392,6 +448,33 @@ class LocalHelpService implements HelpService {
         acceptedAt: _now(),
         volunteerName: volunteerName,
         etaMinutes: etaMinutes,
+      ),
+    );
+    return AcceptOutcome.accepted;
+  }
+
+  @override
+  Stream<List<HelpRequest>> watchForStaff({required DateTime since}) =>
+      requests.watch(
+        (m) => _byDate(m.values.where((r) => !r.createdAt.isBefore(since))),
+      );
+
+  @override
+  Future<AcceptOutcome> claimForStaff(String requestId, String staffUid) async {
+    final request = requests[requestId];
+    if (request == null) return AcceptOutcome.notFound;
+    if (request.status != HelpStatus.open) return AcceptOutcome.alreadyTaken;
+    if (request.stage != HelpStage.staff || request.requesterUid == staffUid) {
+      return AcceptOutcome.notOffered;
+    }
+    requests.put(
+      requestId,
+      request.copyWith(
+        status: HelpStatus.accepted,
+        acceptedBy: staffUid,
+        acceptedAt: _now(),
+        volunteerName: staffClaimName,
+        claimedByStaff: true,
       ),
     );
     return AcceptOutcome.accepted;

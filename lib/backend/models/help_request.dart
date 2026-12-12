@@ -99,6 +99,10 @@ class HelpRequest {
   /// Kabul eden gönüllü "Öğrencinin yanına vardım" dedi.
   final DateTime? arrivedAt;
 
+  /// Birime düşen talebi Engelli Öğrenci Birimi personeli "İlgileniyorum"
+  /// diyerek üstlendi ([acceptedBy] personelin uid'i).
+  final bool claimedByStaff;
+
   const HelpRequest({
     required this.id,
     required this.requesterUid,
@@ -121,6 +125,7 @@ class HelpRequest {
     this.staffNotifiedAt,
     this.departedAt,
     this.arrivedAt,
+    this.claimedByStaff = false,
   });
 
   /// Bu gönüllü talebi görebilir ve kabul edebilir mi? (Kurallardaki
@@ -159,6 +164,7 @@ class HelpRequest {
     if (staffNotifiedAt != null) 'staffNotifiedAt': staffNotifiedAt,
     if (departedAt != null) 'departedAt': departedAt,
     if (arrivedAt != null) 'arrivedAt': arrivedAt,
+    if (claimedByStaff) 'claimedByStaff': true,
   };
 
   factory HelpRequest.fromFirestore(String id, Map<String, Object?> d) =>
@@ -185,6 +191,7 @@ class HelpRequest {
         staffNotifiedAt: parseDate(d['staffNotifiedAt']),
         departedAt: parseDate(d['departedAt']),
         arrivedAt: parseDate(d['arrivedAt']),
+        claimedByStaff: d['claimedByStaff'] == true,
       );
 
   static List<String> _strings(Object? value) => value is List
@@ -208,6 +215,7 @@ class HelpRequest {
     DateTime? staffNotifiedAt,
     DateTime? departedAt,
     DateTime? arrivedAt,
+    bool? claimedByStaff,
   }) => HelpRequest(
     id: id,
     requesterUid: requesterUid,
@@ -230,6 +238,7 @@ class HelpRequest {
     staffNotifiedAt: staffNotifiedAt ?? this.staffNotifiedAt,
     departedAt: departedAt ?? this.departedAt,
     arrivedAt: arrivedAt ?? this.arrivedAt,
+    claimedByStaff: claimedByStaff ?? this.claimedByStaff,
   );
 
   /// Gönüllü talebi bıraktı: talep yeniden açık, gönüllüye ait her bilgi

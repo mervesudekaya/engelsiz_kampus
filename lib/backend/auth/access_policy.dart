@@ -96,6 +96,9 @@ enum AccessDenial {
 
   /// Firestore'da (users/{uid}.role) gerekli rol tanımlı değil.
   noRole,
+
+  /// Gönüllü, Engelli Öğrenci Birimi tarafından pasife alındı.
+  suspended,
 }
 
 bool _signedIn(AppUser? user) =>
@@ -119,6 +122,7 @@ AccessDenial? volunteerAccess(AppUser? user) {
   if (!isStudentEmail(user!.email)) return AccessDenial.wrongDomain;
   if (!user.emailVerified) return AccessDenial.notVerified;
   if (user.role != UserRole.volunteer) return AccessDenial.noRole;
+  if (user.suspended) return AccessDenial.suspended;
   return null;
 }
 

@@ -202,9 +202,41 @@ void main() {
   });
 
   testWidgets('yönetici paneli', (tester) async {
-    await pumpApp(tester, size: phone, role: staff);
+    final semantics = tester.ensureSemantics();
+    await pumpApp(tester, size: const Size(400, 1100), role: staff);
     await goTo(tester, AppRoutes.admin);
+    _recordOrder(tester, 'Yönetici paneli: Özet');
     await _shot(tester, '16_yonetici_paneli');
+    for (final (tab, name) in [
+      ('Talepler', '16b_yonetici_talepler'),
+      ('Bildirimler', '16c_yonetici_bildirimler'),
+      ('Gönüllüler', '16d_yonetici_gonulluler'),
+    ]) {
+      await openAdminTab(tester, tab);
+      _recordOrder(tester, 'Yönetici paneli: $tab');
+      await _shot(tester, name);
+    }
+    // Onay penceresi: açıklama ve bitiş tarihi.
+    await openAdminTab(tester, 'Bildirimler');
+    final approve = find.text('Onayla').first;
+    await tester.ensureVisible(approve);
+    await tester.pumpAndSettle();
+    await tester.tap(approve);
+    await tester.pumpAndSettle();
+    await _shot(tester, '16e_yonetici_onay');
+    semantics.dispose();
+  });
+
+  testWidgets('yönetici paneli büyük yazı', (tester) async {
+    await pumpApp(
+      tester,
+      size: const Size(360, 760),
+      systemTextScale: 2.0,
+      prefs: {'textScale': 1.5},
+      role: staff,
+    );
+    await goTo(tester, AppRoutes.admin);
+    await _shot(tester, '16f_yonetici_buyuk_yazi');
   });
 
   testWidgets('yardım büyük yazı', (tester) async {

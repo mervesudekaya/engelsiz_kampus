@@ -2,6 +2,7 @@ import 'package:engelsiz_kampus/app.dart';
 import 'package:engelsiz_kampus/backend/backend_providers.dart';
 import 'package:engelsiz_kampus/backend/help/help_session.dart';
 import 'package:engelsiz_kampus/backend/models/app_user.dart';
+import 'package:engelsiz_kampus/features/admin/admin_common.dart';
 import 'package:engelsiz_kampus/features/help/help_request_screen.dart';
 import 'package:engelsiz_kampus/backend/models/help_request.dart';
 import 'package:engelsiz_kampus/backend/models/obstacle_report.dart';
@@ -209,6 +210,7 @@ void main() {
           size: tall,
           role: UserRole.volunteer,
           location: SimulatedLocationService(initialFix: fixAt(onE04)),
+          overrides: [demoAdminSamplesProvider.overrideWithValue(false)],
         );
         // Kullanıcı bildirir.
         await goTo(tester, AppRoutes.report);
@@ -228,6 +230,7 @@ void main() {
         await tapTab(tester, 'Profil');
         expect(find.text('Yönetici paneli'), findsOneWidget);
         await goTo(tester, AppRoutes.admin);
+        await openAdminTab(tester, 'Bildirimler');
         expect(find.text('Bekleyen bildirimler'), findsOneWidget);
         expect(find.textContaining('Yol kapanması'), findsWidgets);
         await tapText(tester, 'Onayla');
@@ -256,6 +259,7 @@ void main() {
         await tester.pumpAndSettle();
 
         await goTo(tester, AppRoutes.admin);
+        await openAdminTab(tester, 'Bildirimler');
         await tapText(tester, 'Engeli kaldır');
         expect(c.read(closedEdgeIdsProvider), isEmpty);
       },
@@ -267,6 +271,7 @@ void main() {
         size: tall,
         role: UserRole.volunteer,
         location: SimulatedLocationService(initialFix: fixAt(onE04)),
+        overrides: [demoAdminSamplesProvider.overrideWithValue(false)],
       );
       await goTo(tester, AppRoutes.report);
       await tapText(tester, ReportCategory.excavation.label);
@@ -276,6 +281,7 @@ void main() {
       await tester.pumpAndSettle();
       await switchDemoRole(tester, 'Yönetici');
       await goTo(tester, AppRoutes.admin);
+      await openAdminTab(tester, 'Bildirimler');
       await tapText(tester, 'Reddet');
       expect(find.text('Bildirim reddedilsin mi?'), findsOneWidget);
       await tester.tap(
@@ -468,9 +474,18 @@ void main() {
           tester,
           role == 'Gönüllü' ? AppRoutes.volunteer : AppRoutes.admin,
         );
-        if (role == 'Gönüllü') await tapText(tester, 'Müsaitim');
-        await scrollToEnd(tester);
-        expect(tester.takeException(), isNull);
+        if (role == 'Gönüllü') {
+          await tapText(tester, 'Müsaitim');
+          await scrollToEnd(tester);
+          expect(tester.takeException(), isNull);
+        } else {
+          // Demo örnek verileriyle her sekme.
+          for (final tab in ['Özet', 'Talepler', 'Bildirimler', 'Gönüllüler']) {
+            await openAdminTab(tester, tab);
+            await scrollToEnd(tester);
+            expect(tester.takeException(), isNull, reason: tab);
+          }
+        }
       });
     }
 
@@ -483,6 +498,7 @@ void main() {
           systemTextScale: 2.0,
           prefs: {'textScale': 1.5},
           location: SimulatedLocationService(initialFix: fixAt(onE04)),
+          overrides: [demoAdminSamplesProvider.overrideWithValue(false)],
         );
         // Yardım onayı: soru ve iki büyük düğme görünür, Vazgeç çalışır.
         await signInDemoStudent(tester);
@@ -503,6 +519,7 @@ void main() {
         await goHome(tester);
         await switchDemoRole(tester, 'Yönetici');
         await goTo(tester, AppRoutes.admin);
+        await openAdminTab(tester, 'Bildirimler');
         await tapText(tester, 'Onayla');
         expect(find.text('Yolu tamamen kapatıyor'), findsOneWidget);
         expect(tester.takeException(), isNull);
