@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../local/local_store.dart';
+import '../stream_utils.dart';
 import '../models/help_request.dart';
 
 enum AcceptOutcome {
@@ -58,6 +59,17 @@ abstract class HelpService {
     int? etaMinutes,
   });
 
+  /// Kabul eden gönüllü vazgeçer: talep yeniden açılır (bırakan gönüllüye
+  /// bir daha sorulmaz) ve kesin konum belgesi aynı anda silinir.
+  /// Talep artık bu gönüllüde değilse hiçbir şey yapmaz.
+  Future<void> release(String requestId, String volunteerUid);
+
+  /// Kabul eden gönüllü yola çıktı.
+  Future<void> markDeparted(String requestId, String volunteerUid);
+
+  /// Kabul eden gönüllü öğrencinin yanına vardı.
+  Future<void> markArrived(String requestId, String volunteerUid);
+
   /// Talebi bitirir (tamamlandı / iptal / süresi doldu) ve kesin konum
   /// belgesini siler.
   Future<void> finish(String requestId, HelpStatus status);
@@ -95,17 +107,83 @@ class FirebaseHelpService implements HelpService {
       .snapshots()
       .map((s) => s.exists ? HelpRequest.fromFirestore(s.id, s.data()!) : null);
 
+  // Kurallar gönüllünün yalnızca kendisine sorulan talepleri okumasına
+  // izin verir; sorgu da bunu garanti etmeli: (1) herkese açık aşamadaki
+  // talepler, (2) yakın aşamasında bu gönüllüye sorulanlar.
   @override
-  Stream<List<HelpRequest>> watchOfferedTo(String volunteerUid) => _requests
-      .where('status', isEqualTo: HelpStatus.open.name)
-      .snapshots()
-      .map(
-        (s) => _byDate(
-          s.docs
-              .map((d) => HelpRequest.fromFirestore(d.id, d.data()))
-              .where((r) => r.isOfferedTo(volunteerUid)),
-        ),
-      );
+  Stream<List<HelpRequest>> watchOfferedTo(String volunteerUid) {
+    List<HelpRequest> parse(QuerySnapshot<Map<String, dynamic>> s) => [
+      for (final d in s.docs) HelpRequest.fromFirestore(d.id, d.data()),
+    ];
+    final open = _requests.where('status', isEqualTo: HelpStatus.open.name);
+    final everyone = open
+        .where('stage', whereIn: [HelpStage.all.name, HelpStage.staff.name])
+        .snapshots()
+        .map(parse);
+    final nearby = open
+        .where('stage', isEqualTo: HelpStage.nearby.name)
+        .where('targetUids', arrayContains: volunteerUid)
+        .snapshots()
+        .map(parse);
+    return combineLatest2(
+      everyone,
+      nearby,
+      (a, b) => _byDate([...a, ...b].where((r) => r.isOfferedTo(volunteerUid))),
+    );
+  }
+
+  @override
+  Future<void> release(String requestId, String volunteerUid) async {
+    final ref = _requests.doc(requestId);
+    await _db.runTransaction((tx) async {
+      final snap = await tx.get(ref);
+      if (!snap.exists) return;
+      final request = HelpRequest.fromFirestore(snap.id, snap.data()!);
+      if (request.status != HelpStatus.accepted ||
+          request.acceptedBy != volunteerUid) {
+        return;
+      }
+      tx
+        ..update(ref, {
+          'status': HelpStatus.open.name,
+          'acceptedBy': null,
+          'acceptedAt': FieldValue.delete(),
+          'volunteerName': FieldValue.delete(),
+          'etaMinutes': FieldValue.delete(),
+          'departedAt': FieldValue.delete(),
+          'arrivedAt': FieldValue.delete(),
+          'declinedBy': [...request.declinedBy, volunteerUid],
+        })
+        ..delete(_locations.doc(requestId));
+    });
+  }
+
+  Future<void> _markProgress(
+    String requestId,
+    String volunteerUid,
+    String field,
+  ) async {
+    final ref = _requests.doc(requestId);
+    await _db.runTransaction((tx) async {
+      final snap = await tx.get(ref);
+      if (!snap.exists) return;
+      final request = HelpRequest.fromFirestore(snap.id, snap.data()!);
+      if (request.status != HelpStatus.accepted ||
+          request.acceptedBy != volunteerUid ||
+          snap.data()![field] != null) {
+        return;
+      }
+      tx.update(ref, {field: _now()});
+    });
+  }
+
+  @override
+  Future<void> markDeparted(String requestId, String volunteerUid) =>
+      _markProgress(requestId, volunteerUid, 'departedAt');
+
+  @override
+  Future<void> markArrived(String requestId, String volunteerUid) =>
+      _markProgress(requestId, volunteerUid, 'arrivedAt');
 
   @override
   Future<void> decline(String requestId, String volunteerUid) async {
@@ -317,6 +395,42 @@ class LocalHelpService implements HelpService {
       ),
     );
     return AcceptOutcome.accepted;
+  }
+
+  @override
+  Future<void> release(String requestId, String volunteerUid) async {
+    final request = requests[requestId];
+    if (request == null ||
+        request.status != HelpStatus.accepted ||
+        request.acceptedBy != volunteerUid) {
+      return;
+    }
+    requests.put(requestId, request.released(volunteerUid));
+    locations.remove(requestId);
+  }
+
+  @override
+  Future<void> markDeparted(String requestId, String volunteerUid) async {
+    final request = requests[requestId];
+    if (request == null ||
+        request.status != HelpStatus.accepted ||
+        request.acceptedBy != volunteerUid ||
+        request.departedAt != null) {
+      return;
+    }
+    requests.put(requestId, request.copyWith(departedAt: _now()));
+  }
+
+  @override
+  Future<void> markArrived(String requestId, String volunteerUid) async {
+    final request = requests[requestId];
+    if (request == null ||
+        request.status != HelpStatus.accepted ||
+        request.acceptedBy != volunteerUid ||
+        request.arrivedAt != null) {
+      return;
+    }
+    requests.put(requestId, request.copyWith(arrivedAt: _now()));
   }
 
   @override

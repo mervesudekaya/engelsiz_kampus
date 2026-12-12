@@ -624,9 +624,11 @@ void main() {
             etaMinutes: 3,
           );
       await tester.pumpAndSettle();
-      // Demo modu: ad ve "3 dakikada yanında" gibi gerçek işlem izlenimi
-      // veren bilgiler söylenmez.
-      final accepted = helpStatusMessage(HelpStatus.accepted, demo: true);
+      // Demo modu: ad ve süre okunur ama "Demo:" ön eki ve simülasyon
+      // notuyla.
+      const accepted =
+          'Demo: Ayşe yardım talebini kabul etti, yaklaşık 3 dakikada '
+          'yanında. Bu bir simülasyon; gerçekte kimse gelmiyor.';
       expect(speech.spoken.last, accepted);
       expect(find.text(accepted), findsOneWidget);
       expect(local.helpLocations[request.id], isNotNull);

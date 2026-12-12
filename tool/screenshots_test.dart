@@ -337,7 +337,7 @@ void main() {
         .accept(
           request.id,
           DemoAuthService.demoUids[UserRole.volunteer]!,
-          volunteerName: 'Demo gönüllü',
+          volunteerName: 'Ayşe',
           etaMinutes: 3,
         );
     await tester.pumpAndSettle();
@@ -430,5 +430,89 @@ void main() {
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await student(tester);
     await _shot(tester, '35_ogrenci_ana_ekran_telefon_karanlik_mod');
+  });
+
+  // Gönüllü paneli: gelen talep, sürmekte olan yardım (rota haritası),
+  // müsait değil.
+  group('gönüllü paneli', () {
+    Future<ProviderContainer> panel(WidgetTester tester, Size size) async {
+      await pumpApp(tester, size: size, location: nearGate);
+      await signInDemo(tester, UserRole.volunteer);
+      await goTo(tester, AppRoutes.volunteer);
+      return _container(tester);
+    }
+
+    Future<void> incoming(ProviderContainer c, WidgetTester tester) async {
+      await (c.read(authServiceProvider) as DemoAuthService).setAvailable(
+        true,
+        latitude: 39.90020,
+        longitude: 32.86000,
+      );
+      await c
+          .read(helpServiceProvider)
+          .create(
+            HelpRequest(
+              id: 'h1',
+              requesterUid: 'baska-ogrenci',
+              type: HelpType.lost,
+              status: HelpStatus.open,
+              areaLabel: 'Mühendislik Fakültesi yakını',
+              approxLatitude: 39.90110,
+              approxLongitude: 32.86050,
+              createdAt: DateTime.now().subtract(const Duration(minutes: 2)),
+              stage: HelpStage.nearby,
+              targetUids: [DemoAuthService.demoUids[UserRole.volunteer]!],
+            ),
+          );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('müsait değil', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await panel(tester, phone);
+      _recordOrder(tester, 'Gönüllü paneli (müsait değil)');
+      await _shot(tester, '50_gonullu_musait_degil');
+      semantics.dispose();
+    });
+
+    testWidgets('gelen talep', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final c = await panel(tester, const Size(400, 1000));
+      await incoming(c, tester);
+      _recordOrder(tester, 'Gönüllü paneli (gelen talep)');
+      await _shot(tester, '51_gonullu_gelen_talep');
+      semantics.dispose();
+    });
+
+    testWidgets('yardım sürüyor', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final c = await panel(tester, const Size(400, 1300));
+      await incoming(c, tester);
+      final accept = find.text('Talebi Kabul Et');
+      await tester.ensureVisible(accept);
+      await tester.tap(accept);
+      await tester.pumpAndSettle();
+      await c
+          .read(helpServiceProvider)
+          .shareLocation(
+            HelpLocation(
+              requestId: 'h1',
+              requesterUid: 'baska-ogrenci',
+              volunteerUid: DemoAuthService.demoUids[UserRole.volunteer]!,
+              latitude: 39.90105,
+              longitude: 32.86060,
+              accuracyMeters: 6,
+              updatedAt: DateTime.now(),
+            ),
+          );
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, 2000));
+      await tester.pumpAndSettle();
+      _recordOrder(tester, 'Gönüllü paneli (yardım sürüyor)');
+      await _shot(tester, '52_gonullu_yardim_suruyor');
+      semantics.dispose();
+    });
   });
 }

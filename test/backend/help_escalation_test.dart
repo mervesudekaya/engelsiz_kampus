@@ -75,6 +75,36 @@ HelpRequest openRequest(
   targetUids: targets,
 );
 
+/// Son oluşturulan sahte Firestore. Sahte Firestore aynı sorgu ikinci kez
+/// dinlenince eski anlık görüntüyü verebiliyor; bu yüzden Firebase
+/// varyantında güncel durum doğrudan okunur.
+FakeFirebaseFirestore? fakeDb;
+
+Future<HelpRequest?> current(HelpService help, String id) async {
+  if (help is! FirebaseHelpService) return help.watch(id).first;
+  final snap = await fakeDb!.doc('help_requests/$id').get();
+  return snap.exists ? HelpRequest.fromFirestore(id, snap.data()!) : null;
+}
+
+Future<bool> hasLocation(HelpService help, String id) async {
+  if (help is! FirebaseHelpService) {
+    return await help.watchLocation(id).first != null;
+  }
+  return (await fakeDb!.doc('help_locations/$id').get()).exists;
+}
+
+Future<List<String>> acceptedBy(HelpService help, String uid) async {
+  if (help is! FirebaseHelpService) {
+    return [for (final r in await help.watchAcceptedBy(uid).first) r.id];
+  }
+  final q = await fakeDb!
+      .collection('help_requests')
+      .where('acceptedBy', isEqualTo: uid)
+      .where('status', isEqualTo: 'accepted')
+      .get();
+  return [for (final d in q.docs) d.id];
+}
+
 void main() {
   group('En yakın gönüllüler', () {
     test('uzaklığa göre sıralanır; konumu bilinmeyen sona; dışlananlar '
@@ -298,7 +328,7 @@ void main() {
       ),
       (
         'Firebase (sahte Firestore)',
-        () => FirebaseHelpService(FakeFirebaseFirestore()),
+        () => FirebaseHelpService(fakeDb = FakeFirebaseFirestore()),
       ),
     ]) {
       group(name, () {
@@ -348,6 +378,104 @@ void main() {
             expect(await help.accept('h1', 'vol1'), AcceptOutcome.notOffered);
             final saved = await help.watch('h1').first;
             expect(saved!.declinedBy, ['vol1']);
+          },
+        );
+
+        Future<HelpService> acceptedWithLocation() async {
+          final HelpService help = make();
+          await help.create(openRequest('h1'));
+          await help.accept('h1', 'vol1', volunteerName: 'Ayşe', etaMinutes: 3);
+          await help.shareLocation(
+            HelpLocation(
+              requestId: 'h1',
+              requesterUid: 'ogrenci',
+              volunteerUid: 'vol1',
+              latitude: 41.42,
+              longitude: 33.77,
+              updatedAt: DateTime(2026, 12, 12, 10, 1),
+            ),
+          );
+          return help;
+        }
+
+        test(
+          '"Talebi bırak": talep sıraya döner, gönüllünün adı ve süresi '
+          'silinir, konum hemen gizlenir, aynı gönüllüye tekrar sorulmaz',
+          () async {
+            final help = await acceptedWithLocation();
+            await help.markDeparted('h1', 'vol1');
+            // Başkası bırakamaz.
+            await help.release('h1', 'vol2');
+            expect((await current(help, 'h1'))!.acceptedBy, 'vol1');
+            expect(await hasLocation(help, 'h1'), isTrue);
+
+            await help.release('h1', 'vol1');
+            final r = (await current(help, 'h1'))!;
+            expect(r.status, HelpStatus.open);
+            expect(r.acceptedBy, isNull);
+            expect(r.acceptedAt, isNull);
+            expect(r.volunteerName, isNull);
+            expect(r.etaMinutes, isNull);
+            expect(r.departedAt, isNull);
+            expect(r.declinedBy, ['vol1']);
+            expect(await hasLocation(help, 'h1'), isFalse);
+            expect(await acceptedBy(help, 'vol1'), isEmpty);
+            expect(await help.watchOfferedTo('vol1').first, isEmpty);
+            expect((await help.watchOfferedTo('vol2').first).single.id, 'h1');
+            expect(await help.accept('h1', 'vol1'), AcceptOutcome.notOffered);
+            expect(await help.accept('h1', 'vol2'), AcceptOutcome.accepted);
+          },
+        );
+
+        for (final status in [HelpStatus.completed, HelpStatus.cancelled]) {
+          test(
+            'yardım ${status.name}: öğrencinin konumu gönüllüden gizlenir',
+            () async {
+              final help = await acceptedWithLocation();
+              expect(await acceptedBy(help, 'vol1'), ['h1']);
+              await help.finish('h1', status);
+              expect(await hasLocation(help, 'h1'), isFalse);
+              expect(await acceptedBy(help, 'vol1'), isEmpty);
+            },
+          );
+        }
+
+        test('başkasının talebi görünmez: kabul edilen talep diğer '
+            'gönüllülerin listesinden düşer', () async {
+          final HelpService help = make();
+          await help.create(openRequest('h1'));
+          await help.create(
+            openRequest('h2', stage: HelpStage.nearby, targets: ['vol1']),
+          );
+          // (Her sorgu bir kez dinlenir: sahte Firestore tekrarında eski
+          // görüntüyü verebilir.)
+          expect((await help.watchOfferedTo('vol3').first).map((r) => r.id), [
+            'h1',
+          ]);
+          await help.accept('h1', 'vol1');
+          expect(await help.watchOfferedTo('vol2').first, isEmpty);
+          expect(await acceptedBy(help, 'vol2'), isEmpty);
+          expect(await acceptedBy(help, 'vol1'), ['h1']);
+        });
+
+        test(
+          '"yola çıktı" / "vardı" yalnızca kabul eden gönüllüden, bir kez',
+          () async {
+            final help = await acceptedWithLocation();
+            await help.markDeparted('h1', 'vol2');
+            await help.markArrived('h1', 'vol2');
+            var r = (await current(help, 'h1'))!;
+            expect(r.departedAt, isNull);
+            expect(r.arrivedAt, isNull);
+            await help.markDeparted('h1', 'vol1');
+            r = (await current(help, 'h1'))!;
+            final departed = r.departedAt;
+            expect(departed, isNotNull);
+            await help.markDeparted('h1', 'vol1');
+            await help.markArrived('h1', 'vol1');
+            r = (await current(help, 'h1'))!;
+            expect(r.departedAt, departed);
+            expect(r.arrivedAt, isNotNull);
           },
         );
 

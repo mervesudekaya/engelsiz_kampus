@@ -291,10 +291,11 @@ void main() {
       final shared = local.helpLocations[id]!;
       expect(shared.volunteerUid, volunteer);
       expect(shared.latitude, square.latitude);
-      // Demo modu: gerçek kabul izlenimi verilmez.
+      // Demo modu: "Demo:" ön eki ve simülasyon notu ile okunur.
       expect(
         speech.spoken.last,
-        helpStatusMessage(HelpStatus.accepted, demo: true),
+        'Demo: Bir gönüllü yardım talebini kabul etti. Bu bir simülasyon; '
+        'gerçekte kimse gelmiyor.',
       );
 
       await session.complete();
@@ -319,6 +320,94 @@ void main() {
         speech.spoken.last,
         helpStatusMessage(HelpStatus.cancelled, demo: true),
       );
+    });
+
+    test(
+      'gönüllü talebi bırakınca konum paylaşımı durur, öğrenciye sesli '
+      'bilgi verilir ve talep yeniden yakındaki gönüllülere sorulur',
+      () async {
+        final session = c.read(helpSessionProvider.notifier);
+        await session.start(HelpType.guidance);
+        final request = c.read(helpSessionProvider).request!;
+        final id = request.id;
+        final local = c.read(localBackendProvider);
+        final volunteer = request.targetUids.first;
+        await c
+            .read(helpServiceProvider)
+            .accept(id, volunteer, volunteerName: 'Ayşe', etaMinutes: 3);
+        await pumpEventQueue();
+        expect(local.helpLocations[id], isNotNull);
+
+        await c.read(helpServiceProvider).release(id, volunteer);
+        await pumpEventQueue();
+        expect(local.helpLocations[id], isNull);
+        expect(c.read(helpSessionProvider).sharingLocation, isFalse);
+        expect(speech.spoken, contains(helpReleasedAnnouncement(demo: true)));
+        final requeued = local.helpRequests[id]!;
+        expect(requeued.status, HelpStatus.open);
+        expect(requeued.acceptedBy, isNull);
+        expect(requeued.volunteerName, isNull);
+        expect(requeued.declinedBy, [volunteer]);
+        expect(requeued.stage, HelpStage.nearby);
+        expect(requeued.targetUids, isNot(contains(volunteer)));
+        expect(requeued.targetUids, isNotEmpty);
+
+        // Konum belgesi yeniden yazılmaz: başka gönüllü kabul edene kadar.
+        location.emit(fixAt(square));
+        await pumpEventQueue();
+        expect(local.helpLocations[id], isNull);
+      },
+    );
+
+    test('"Gönüllü yola çıktı" ve "Gönüllü yanına vardı" otomatik '
+        'duyurulur', () async {
+      final session = c.read(helpSessionProvider.notifier);
+      await session.start(HelpType.guidance);
+      final request = c.read(helpSessionProvider).request!;
+      final volunteer = request.targetUids.first;
+      final help = c.read(helpServiceProvider);
+      await help.accept(
+        request.id,
+        volunteer,
+        volunteerName: 'Ayşe',
+        etaMinutes: 3,
+      );
+      await pumpEventQueue();
+      expect(
+        speech.spoken.last,
+        'Demo: Ayşe yardım talebini kabul etti, yaklaşık 3 dakikada yanında. '
+        'Bu bir simülasyon; gerçekte kimse gelmiyor.',
+      );
+      await help.markDeparted(request.id, volunteer);
+      await pumpEventQueue();
+      expect(speech.spoken.last, startsWith('Demo: Ayşe yola çıktı'));
+      await help.markArrived(request.id, volunteer);
+      await pumpEventQueue();
+      expect(speech.spoken.last, startsWith('Demo: Ayşe yanına vardı.'));
+    });
+
+    test('gönüllü yola çıktı / vardı cümleleri (gerçek mod)', () {
+      final base = HelpRequest(
+        id: 'h',
+        requesterUid: 'o',
+        type: HelpType.guidance,
+        status: HelpStatus.accepted,
+        areaLabel: 'x',
+        createdAt: DateTime(2026),
+        acceptedBy: 'v',
+        etaMinutes: 4,
+      );
+      expect(
+        helpProgressAnnouncement(base.copyWith(departedAt: DateTime(2026))),
+        'Gönüllü yola çıktı, yaklaşık 4 dakikada yanında.',
+      );
+      expect(
+        helpProgressAnnouncement(base.copyWith(arrivedAt: DateTime(2026))),
+        'Gönüllü yanına vardı.',
+      );
+      expect(helpReleasedAnnouncement(), isNot(contains('Demo')));
+      // Gerçek modda telefon numarası gibi iletişim bilgisi okunmaz.
+      expect(helpStatusSentence(base), isNot(contains(RegExp(r'\d{7,}'))));
     });
 
     test('gönüllü bulunamazsa süresi dolar; "yolda" denmez', () async {

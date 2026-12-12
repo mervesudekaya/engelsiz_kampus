@@ -93,6 +93,12 @@ class HelpRequest {
   /// Sorumlu birime haber verildiği an.
   final DateTime? staffNotifiedAt;
 
+  /// Kabul eden gönüllü yola çıktı (kabul ettiği yerden uzaklaştı).
+  final DateTime? departedAt;
+
+  /// Kabul eden gönüllü "Öğrencinin yanına vardım" dedi.
+  final DateTime? arrivedAt;
+
   const HelpRequest({
     required this.id,
     required this.requesterUid,
@@ -113,6 +119,8 @@ class HelpRequest {
     this.declinedBy = const [],
     this.stageStartedAt,
     this.staffNotifiedAt,
+    this.departedAt,
+    this.arrivedAt,
   });
 
   /// Bu gönüllü talebi görebilir ve kabul edebilir mi? (Kurallardaki
@@ -149,6 +157,8 @@ class HelpRequest {
     'declinedBy': declinedBy,
     if (stageStartedAt != null) 'stageStartedAt': stageStartedAt,
     if (staffNotifiedAt != null) 'staffNotifiedAt': staffNotifiedAt,
+    if (departedAt != null) 'departedAt': departedAt,
+    if (arrivedAt != null) 'arrivedAt': arrivedAt,
   };
 
   factory HelpRequest.fromFirestore(String id, Map<String, Object?> d) =>
@@ -173,6 +183,8 @@ class HelpRequest {
         declinedBy: _strings(d['declinedBy']),
         stageStartedAt: parseDate(d['stageStartedAt']),
         staffNotifiedAt: parseDate(d['staffNotifiedAt']),
+        departedAt: parseDate(d['departedAt']),
+        arrivedAt: parseDate(d['arrivedAt']),
       );
 
   static List<String> _strings(Object? value) => value is List
@@ -194,6 +206,8 @@ class HelpRequest {
     List<String>? declinedBy,
     DateTime? stageStartedAt,
     DateTime? staffNotifiedAt,
+    DateTime? departedAt,
+    DateTime? arrivedAt,
   }) => HelpRequest(
     id: id,
     requesterUid: requesterUid,
@@ -214,6 +228,28 @@ class HelpRequest {
     declinedBy: declinedBy ?? this.declinedBy,
     stageStartedAt: stageStartedAt ?? this.stageStartedAt,
     staffNotifiedAt: staffNotifiedAt ?? this.staffNotifiedAt,
+    departedAt: departedAt ?? this.departedAt,
+    arrivedAt: arrivedAt ?? this.arrivedAt,
+  );
+
+  /// Gönüllü talebi bıraktı: talep yeniden açık, gönüllüye ait her bilgi
+  /// (ad, süre, yola çıkma / varış) silinir; bırakan gönüllüye bir daha
+  /// sorulmaz.
+  HelpRequest released(String volunteerUid) => HelpRequest(
+    id: id,
+    requesterUid: requesterUid,
+    type: type,
+    note: note,
+    status: HelpStatus.open,
+    areaLabel: areaLabel,
+    approxLatitude: approxLatitude,
+    approxLongitude: approxLongitude,
+    createdAt: createdAt,
+    stage: stage,
+    targetUids: targetUids,
+    declinedBy: [...declinedBy, volunteerUid],
+    stageStartedAt: stageStartedAt,
+    staffNotifiedAt: staffNotifiedAt,
   );
 }
 

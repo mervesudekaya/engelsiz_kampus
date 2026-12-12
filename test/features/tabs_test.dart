@@ -445,7 +445,10 @@ void main() {
       await tester.tap(find.text('Demo: bir gönüllü kabul etsin'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Eşleşen gönüllü: simüle edildi (demo).'),
+        find.text(
+          'Demo: Eşleşen gönüllü: Ayşe, yaklaşık 3 dakikada yanında '
+          '(simüle edildi).',
+        ),
         findsOneWidget,
       );
 

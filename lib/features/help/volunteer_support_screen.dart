@@ -244,10 +244,10 @@ class _RequestTrackingCard extends ConsumerWidget {
               kind: matched ? StatusKind.good : StatusKind.info,
               icon: matched ? Icons.how_to_reg : Icons.person_search,
               text: matched
-                  ? demo
-                        ? 'Eşleşen gönüllü: simüle edildi (demo).'
-                        : 'Eşleşen gönüllü: ${request.volunteerName ?? 'bir gönüllü'}'
-                              '${request.etaMinutes == null ? '' : ', yaklaşık ${request.etaMinutes} dakikada yanında'}.'
+                  ? '${demo ? 'Demo: ' : ''}Eşleşen gönüllü: '
+                        '${request.volunteerName ?? 'bir gönüllü'}'
+                        '${request.etaMinutes == null ? '' : ', yaklaşık ${request.etaMinutes} dakikada yanında'}'
+                        '${demo ? ' (simüle edildi)' : ''}.'
                   : 'Eşleşen gönüllü: henüz yok.',
             ),
             if (session.sharingLocation)
@@ -294,7 +294,8 @@ class _RequestTrackingCard extends ConsumerWidget {
                       .accept(
                         request.id,
                         demoVolunteer,
-                        volunteerName: 'Demo gönüllü',
+                        volunteerName: demoVolunteerName,
+                        etaMinutes: demoVolunteerEtaMinutes,
                       ),
                   icon: const Icon(Icons.science_outlined),
                   label: const Text('Demo: bir gönüllü kabul etsin'),

@@ -149,13 +149,13 @@ void main() {
           ),
         );
     await tester.pumpAndSettle();
-    expect(find.text('Kabul et'), findsOneWidget);
+    expect(find.text('Talebi Kabul Et'), findsOneWidget);
     expect(
       find.textContaining('Yakında olduğun için önce sana'),
       findsOneWidget,
     );
     await tapText(tester, 'Şu an müsait değilim');
-    expect(find.text('Kabul et'), findsNothing);
+    expect(find.text('Talebi Kabul Et'), findsNothing);
     expect(find.textContaining('sıradaki gönüllüye geçiyor'), findsOneWidget);
     expect(c.read(localBackendProvider).helpRequests['h1']!.declinedBy, [
       'demo-gonullu',

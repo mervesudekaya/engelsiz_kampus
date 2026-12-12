@@ -59,17 +59,48 @@ String _demoHelpStatusMessage(HelpStatus status) => switch (status) {
 /// yanında." Ad ya da süre bilinmiyorsa uydurulmaz, söylenmez. Demo
 /// modunda ad ve süre söylenmez.
 String helpStatusSentence(HelpRequest request, {bool demo = false}) {
-  if (demo || request.status != HelpStatus.accepted) {
+  if (request.status != HelpStatus.accepted) {
     return helpStatusMessage(request.status, demo: demo);
   }
+  final progress = request.arrivedAt != null || request.departedAt != null
+      ? helpProgressAnnouncement(request, demo: demo)
+      : helpAcceptedAnnouncement(request, demo: demo);
+  return demo
+      ? progress
+      : '$progress Konumun yalnızca bu gönüllüyle paylaşılıyor.';
+}
+
+/// Demo duyurularının sonuna eklenir: gerçek işlem izlenimi verilmez.
+const _demoSuffix = ' Bu bir simülasyon; gerçekte kimse gelmiyor.';
+
+/// "Ayşe yardım talebini kabul etti, yaklaşık 3 dakikada yanında."
+/// Ad ya da süre bilinmiyorsa uydurulmaz.
+String helpAcceptedAnnouncement(HelpRequest request, {bool demo = false}) {
   final who = request.volunteerName ?? 'Bir gönüllü';
   final eta = request.etaMinutes;
-  final first = eta == null
+  final text = eta == null
       ? '$who yardım talebini kabul etti.'
-      : '$who yardım talebini kabul etti, yaklaşık $eta dakikada '
-            'yanında.';
-  return '$first Konumun yalnızca bu gönüllüyle paylaşılıyor.';
+      : '$who yardım talebini kabul etti, yaklaşık $eta dakikada yanında.';
+  return demo ? 'Demo: $text$_demoSuffix' : text;
 }
+
+/// "Gönüllü yola çıktı" / "Gönüllü yanına vardı".
+String helpProgressAnnouncement(HelpRequest request, {bool demo = false}) {
+  final who = request.volunteerName ?? 'Gönüllü';
+  final eta = request.etaMinutes;
+  final text = request.arrivedAt != null
+      ? '$who yanına vardı.'
+      : eta == null
+      ? '$who yola çıktı.'
+      : '$who yola çıktı, yaklaşık $eta dakikada yanında.';
+  return demo ? 'Demo: $text$_demoSuffix' : text;
+}
+
+/// Kabul eden gönüllü talebi bıraktı.
+String helpReleasedAnnouncement({bool demo = false}) =>
+    '${demo ? 'Demo: ' : ''}Gönüllü talebi bırakmak zorunda kaldı. '
+    'Konumun artık onunla paylaşılmıyor. Talebin yeniden gönüllülere '
+    'soruluyor.';
 
 /// Talep göndermeden önce gösterilen onay metni.
 const helpConsentText =
@@ -123,6 +154,10 @@ class HelpSession extends Notifier<HelpSessionState> {
 
   /// Bir sonraki aşama duyurusu "müsait gönüllü yok" diye mi başlasın?
   bool _noVolunteersNote = false;
+
+  /// Talep bırakılınca "yeniden soruluyor" zaten söylendi: yakın aşamasına
+  /// dönüşte ayrıca "Yakındaki gönüllülere soruyoruz" denmez.
+  bool _quietNearbyAnnouncement = false;
 
   /// Aşama değişiklikleri sırayla yapılır (aynı anda iki güncelleme olmaz).
   Future<void> _escalation = Future.value();
@@ -329,6 +364,13 @@ class HelpSession extends Notifier<HelpSessionState> {
     if (request.stage == HelpStage.all) {
       _stageTimer = Timer(_config.allStageDuration, _toStaffStage);
     }
+    if (request.stage == HelpStage.nearby) {
+      _stageTimer = Timer(_config.nearbyStageDuration, _toAllStage);
+      if (_quietNearbyAnnouncement) {
+        _quietNearbyAnnouncement = false;
+        return;
+      }
+    }
     _say(
       helpStageAnnouncement(
         request.stage,
@@ -350,10 +392,26 @@ class HelpSession extends Notifier<HelpSessionState> {
       sharingLocation: state.sharingLocation,
       note: state.note,
     );
-    if (request.status == HelpStatus.open && previousRequest != null) {
+    if (previous == HelpStatus.accepted && request.status == HelpStatus.open) {
+      _onReleased(request);
+    } else if (request.status == HelpStatus.open && previousRequest != null) {
       if (request.stage != previousRequest.stage) _onStageChanged(request);
       if (request.declinedBy.length > previousRequest.declinedBy.length) {
         _onDeclined(request);
+      }
+    }
+    if (previous == HelpStatus.accepted &&
+        request.status == HelpStatus.accepted &&
+        previousRequest != null) {
+      final arrived =
+          previousRequest.arrivedAt == null && request.arrivedAt != null;
+      final departed =
+          previousRequest.departedAt == null && request.departedAt != null;
+      if (arrived || departed) {
+        _say(
+          helpProgressAnnouncement(request, demo: _demo),
+          haptic: HapticPattern.turn,
+        );
       }
     }
     if (previous != request.status && request.status != HelpStatus.open) {
@@ -415,6 +473,46 @@ class HelpSession extends Notifier<HelpSessionState> {
         await location.currentFix(timeout: const Duration(seconds: 10));
     if (first != null && state.request?.status == HelpStatus.accepted) {
       await _share(state.request!, first);
+    }
+  }
+
+  /// Gönüllü talebi bıraktı: konum paylaşımı hemen durur (konum belgesini
+  /// servis zaten sildi), talep en yakın gönüllülerden başlayarak yeniden
+  /// sıraya girer.
+  void _onReleased(HelpRequest request) {
+    _stopLocationSharing();
+    _say(helpReleasedAnnouncement(demo: _demo), haptic: HapticPattern.general);
+    _expireTimer?.cancel();
+    _expireTimer = Timer(_config.requestTimeout, _expireIfStillOpen);
+    _serial(() async {
+      final current = _openRequest;
+      if (current == null) return;
+      final next = (await _rank(
+        exclude: {current.requesterUid, ...current.declinedBy},
+      )).take(_config.nearbyCount).toList();
+      if (next.isEmpty) {
+        if (current.stage == HelpStage.staff) return;
+        _noVolunteersNote = true;
+        await _notifyStaff(current);
+        return;
+      }
+      _quietNearbyAnnouncement = current.stage != HelpStage.nearby;
+      await ref
+          .read(helpServiceProvider)
+          .updateStage(current.id, stage: HelpStage.nearby, targetUids: next);
+      if (current.stage == HelpStage.nearby) {
+        _stageTimer?.cancel();
+        _stageTimer = Timer(_config.nearbyStageDuration, _toAllStage);
+      }
+    });
+  }
+
+  void _stopLocationSharing() {
+    _fixSub?.cancel();
+    _fixSub = null;
+    _lastShared = null;
+    if (state.sharingLocation) {
+      state = HelpSessionState(request: state.request, note: state.note);
     }
   }
 

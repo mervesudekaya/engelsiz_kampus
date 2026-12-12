@@ -177,7 +177,12 @@ class _StatusStep extends ConsumerWidget {
               'Demo: bir gönüllü kabul etsin. Gerçek bir gönüllüye gitmez.',
           onPressed: () => ref
               .read(helpServiceProvider)
-              .accept(request.id, demoVolunteer, volunteerName: 'Demo gönüllü'),
+              .accept(
+                request.id,
+                demoVolunteer,
+                volunteerName: demoVolunteerName,
+                etaMinutes: demoVolunteerEtaMinutes,
+              ),
         ),
         BigButton(
           label: 'Demo: gönüllü "müsait değilim" desin',
@@ -187,6 +192,35 @@ class _StatusStep extends ConsumerWidget {
               'geçer.',
           onPressed: () =>
               ref.read(helpServiceProvider).decline(request.id, demoVolunteer),
+        ),
+      ],
+      if (demo &&
+          status == HelpStatus.accepted &&
+          request.acceptedBy != null) ...[
+        if (request.departedAt == null)
+          BigButton(
+            label: 'Demo: gönüllü yola çıksın',
+            icon: Icons.science_outlined,
+            onPressed: () => ref
+                .read(helpServiceProvider)
+                .markDeparted(request.id, request.acceptedBy!),
+          )
+        else if (request.arrivedAt == null)
+          BigButton(
+            label: 'Demo: gönüllü yanına varsın',
+            icon: Icons.science_outlined,
+            onPressed: () => ref
+                .read(helpServiceProvider)
+                .markArrived(request.id, request.acceptedBy!),
+          ),
+        BigButton(
+          label: 'Demo: gönüllü talebi bıraksın',
+          icon: Icons.science_outlined,
+          semanticsLabel:
+              'Demo: gönüllü talebi bıraksın. Talep yeniden sıraya döner.',
+          onPressed: () => ref
+              .read(helpServiceProvider)
+              .release(request.id, request.acceptedBy!),
         ),
       ],
       if (status == HelpStatus.expired)

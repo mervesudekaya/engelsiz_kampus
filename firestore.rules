@@ -238,7 +238,10 @@ service cloud.firestore {
         && incoming().keys().hasOnly(['requesterUid', 'type', 'note', 'status',
              'areaLabel', 'approxLatitude', 'approxLongitude', 'createdAt', 'acceptedBy',
              'stage', 'targetUids', 'declinedBy', 'stageStartedAt', 'staffNotifiedAt'])
-        && stageOf(incoming()) in helpStages()
+        // Aşama zorunlu: okuma kuralı yakın aşamasındaki talebi yalnızca
+        // sorulan gönüllülere gösterir.
+        && 'stage' in incoming()
+        && incoming().stage in helpStages()
         && targetsOf(incoming()) is list && targetsOf(incoming()).size() <= 5
         && declinedOf(incoming()) == []
         && incoming().requesterUid == uid()
@@ -252,13 +255,15 @@ service cloud.firestore {
         && optionalNumber(incoming(), 'approxLongitude');
 
       // Talep sahibi ve kabul eden gönüllü kendi talebini; gönüllüler yalnızca
-      // açık talepleri; yönetici hepsini okur. (Yakın aşamasında hangi
-      // gönüllüye gösterileceğini uygulama süzer; kabul ise aşağıda
-      // kuralla sınırlıdır.)
+      // kendilerine sorulan açık talepleri (yakın aşamasında yalnızca
+      // targetUids'tekiler, sonra herkes); yönetici hepsini okur. Başka bir
+      // gönüllünün kabul ettiği talep diğer gönüllülere kapalıdır.
       allow read: if signedIn() && (
         resource.data.requesterUid == uid()
         || resource.data.acceptedBy == uid()
-        || (isVolunteer() && resource.data.status == 'open')
+        || (isVolunteer() && resource.data.status == 'open'
+            && (resource.data.stage in ['all', 'staff']
+                || uid() in resource.data.targetUids))
         || isAdmin());
 
       allow update: if signedIn() && (
@@ -300,11 +305,36 @@ service cloud.firestore {
           && resource.data.status in ['open', 'accepted']
           && incoming().status in ['cancelled', 'completed', 'expired']
           && onlyChanges(['status', 'closedAt']))
-        // 3) Kabul eden gönüllü tamamlar ya da bırakır.
+        // 3) Kabul eden gönüllü tamamlar ya da iptal eder.
         || (resource.data.acceptedBy == uid()
           && resource.data.status == 'accepted'
           && incoming().status in ['completed', 'cancelled']
           && onlyChanges(['status', 'closedAt']))
+        // 3b) Kabul eden gönüllü "Talebi bırak" der: talep yeniden açılır,
+        //     gönüllünün adı / süresi / ilerleme alanları silinir ve gönüllü
+        //     reddedenler listesine eklenir (aynı talep ona tekrar sorulmaz).
+        || (resource.data.acceptedBy == uid()
+          && resource.data.status == 'accepted'
+          && incoming().status == 'open'
+          && incoming().acceptedBy == null
+          && incoming().declinedBy == declinedOf(resource.data).concat([uid()])
+          && !('acceptedAt' in incoming())
+          && !('volunteerName' in incoming())
+          && !('etaMinutes' in incoming())
+          && !('departedAt' in incoming())
+          && !('arrivedAt' in incoming())
+          && onlyChanges(['status', 'acceptedBy', 'declinedBy', 'acceptedAt',
+               'volunteerName', 'etaMinutes', 'departedAt', 'arrivedAt']))
+        // 3c) Kabul eden gönüllü "yola çıktı" / "yanına vardı" zamanını
+        //     bir kez yazar.
+        || (resource.data.acceptedBy == uid()
+          && resource.data.status == 'accepted'
+          && ((onlyChanges(['departedAt'])
+               && !('departedAt' in resource.data)
+               && incoming().departedAt is timestamp)
+            || (onlyChanges(['arrivedAt'])
+               && !('arrivedAt' in resource.data)
+               && incoming().arrivedAt is timestamp)))
       );
 
       allow delete: if false;
@@ -312,6 +342,9 @@ service cloud.firestore {
 
     // ---------- help_locations (kesin konum) ----------
     // Yalnızca talep sahibi ve talebi kabul eden gönüllü okuyabilir.
+    // Gönüllü için ayrıca talep HÂLÂ "accepted" ve onda olmalı: yardım
+    // tamamlanınca, iptal edilince ya da talep bırakılınca konum belge
+    // silinmemiş olsa bile hemen gizlenir.
 
     function helpRequest(requestId) {
       return get(/databases/$(database)/documents/help_requests/$(requestId)).data;
@@ -323,7 +356,9 @@ service cloud.firestore {
       allow read: if signedIn() && (
         resource == null
         || resource.data.requesterUid == uid()
-        || resource.data.volunteerUid == uid());
+        || (resource.data.volunteerUid == uid()
+            && helpRequest(requestId).status == 'accepted'
+            && helpRequest(requestId).acceptedBy == uid()));
 
       // Yalnızca talep sahibi, yalnızca talep kabul edildiyse ve yalnızca
       // kabul eden gönüllüye açık olacak şekilde yazar.

@@ -113,9 +113,13 @@ class Client {
         {'fields': encodeFields(data)});
   }
 
-  /// Var olan belgede yalnızca verilen alanları değiştirir ("update").
-  Future<int> update(String path, Map<String, Object?> data) {
-    final mask = data.keys.map((k) => 'updateMask.fieldPaths=$k').join('&');
+  /// Var olan belgede yalnızca verilen alanları değiştirir ("update");
+  /// [remove]daki alanlar silinir.
+  Future<int> update(String path, Map<String, Object?> data,
+      {List<String> remove = const []}) {
+    final mask = [...data.keys, ...remove]
+        .map((k) => 'updateMask.fieldPaths=$k')
+        .join('&');
     return _send('PATCH', '$_base/$path?$mask&currentDocument.exists=true',
         {'fields': encodeFields(data)});
   }
@@ -150,6 +154,34 @@ class Client {
               'field': {'fieldPath': field},
               'op': 'EQUAL',
               'value': encodeValue(value),
+            }
+          },
+        }
+      });
+
+  /// Birden çok koşullu sorgu: (alan, işlem, değer). İşlem: EQUAL, IN,
+  /// ARRAY_CONTAINS. Kurallar sorgunun kendisini değerlendirir: kurala
+  /// uymayan belgeler dönebilecek bir sorgu tümden reddedilir.
+  Future<int> query(
+          String collection, List<(String, String, Object?)> filters) =>
+      _send('POST', '$_base:runQuery', {
+        'structuredQuery': {
+          'from': [
+            {'collectionId': collection}
+          ],
+          'where': {
+            'compositeFilter': {
+              'op': 'AND',
+              'filters': [
+                for (final (field, op, value) in filters)
+                  {
+                    'fieldFilter': {
+                      'field': {'fieldPath': field},
+                      'op': op,
+                      'value': encodeValue(value),
+                    }
+                  },
+              ],
             }
           },
         }
@@ -208,6 +240,8 @@ Map<String, Object?> helpDoc(String requester,
       'approxLongitude': 32.861,
       'createdAt': now,
       'acceptedBy': acceptedBy,
+      'stage': 'all',
+      'targetUids': <String>[],
     };
 
 Map<String, Object?> locationDoc(String requester, String volunteer) => {
@@ -465,13 +499,64 @@ Future<void> main() async {
   });
 
   group('help_requests: gönüllü desteği', skip: skip, () {
-    test('gönüllü açık talepleri listeler, standart kullanıcı listeleyemez',
-        () async {
+    // Uygulamanın gönüllü için yaptığı iki sorgu (FirebaseHelpService.
+    // watchOfferedTo).
+    List<(String, String, Object?)> openForAll() => [
+          ('status', 'EQUAL', 'open'),
+          ('stage', 'IN', ['all', 'staff']),
+        ];
+    List<(String, String, Object?)> nearbyFor(String uid) => [
+          ('status', 'EQUAL', 'open'),
+          ('stage', 'EQUAL', 'nearby'),
+          ('targetUids', 'ARRAY_CONTAINS', uid),
+        ];
+
+    test('gönüllü kendisine sorulan açık talepleri listeler, standart '
+        'kullanıcı listeleyemez', () async {
       await student.create('help_requests/h1', helpDoc('stu1'));
-      expect(await volunteer.queryEquals('help_requests', 'status', 'open'),
+      expect(await volunteer.query('help_requests', openForAll()), allowed);
+      expect(await volunteer.query('help_requests', nearbyFor('vol1')),
           allowed);
+      expect(await other.query('help_requests', openForAll()), denied);
+    });
+
+    test('gönüllü başkasının talebini göremez: tüm açık talepler, '
+        'başkasına sorulan yakın talep ve başkasının kabul ettiği talep '
+        'kapalı', () async {
+      await student.create('help_requests/h1', {
+        ...helpDoc('stu1'),
+        'stage': 'nearby',
+        'targetUids': ['vol2'],
+      });
+      await student.create('help_requests/h2', helpDoc('stu1'));
+      // Aşama koşulu olmayan geniş sorgu reddedilir.
+      expect(await volunteer.queryEquals('help_requests', 'status', 'open'),
+          denied);
+      // Başkası adına yakın aşaması sorgusu reddedilir.
+      expect(await volunteer.query('help_requests', nearbyFor('vol2')),
+          denied);
+      // Yalnızca vol2'ye sorulan talep vol1'e kapalı.
+      expect(await volunteer.get('help_requests/h1'), denied);
+      expect(await volunteer2.get('help_requests/h1'), allowed);
+      // vol2 kabul edince talep vol1'e kapanır.
       expect(
-          await other.queryEquals('help_requests', 'status', 'open'), denied);
+          await volunteer2.update('help_requests/h2',
+              {'status': 'accepted', 'acceptedBy': 'vol2', 'acceptedAt': now}),
+          allowed);
+      expect(await volunteer.get('help_requests/h2'), denied);
+      expect(await volunteer2.get('help_requests/h2'), allowed);
+      expect(
+          await volunteer.query('help_requests', [
+            ('acceptedBy', 'EQUAL', 'vol2'),
+          ]),
+          denied);
+    });
+
+    test('aşamasız talep açılamaz', () async {
+      expect(
+          await student.create(
+              'help_requests/h1', {...helpDoc('stu1')}..remove('stage')),
+          denied);
     });
 
     test('iki gönüllü aynı talebi kabul edemez', () async {
@@ -582,6 +667,134 @@ Future<void> main() async {
       await student.create('help_locations/h1', locationDoc('stu1', 'vol1'));
       expect(await other.delete('help_locations/h1'), denied);
       expect(await volunteer.delete('help_locations/h1'), allowed);
+    });
+
+    test('yardım tamamlanınca ya da iptal edilince konum gönüllüden hemen '
+        'gizlenir (belge silinmemiş olsa bile)', () async {
+      for (final (id, closer, status) in [
+        ('h1', student, 'completed'),
+        ('h2', volunteer, 'completed'),
+        ('h3', student, 'cancelled'),
+      ]) {
+        await student.create('help_requests/$id', helpDoc('stu1'));
+        await volunteer.update('help_requests/$id',
+            {'status': 'accepted', 'acceptedBy': 'vol1', 'acceptedAt': now});
+        await student.create(
+            'help_locations/$id', locationDoc('stu1', 'vol1'));
+        expect(await volunteer.get('help_locations/$id'), allowed);
+        expect(
+            await closer.update(
+                'help_requests/$id', {'status': status, 'closedAt': now}),
+            allowed,
+            reason: '$id $status');
+        expect(await volunteer.get('help_locations/$id'), denied,
+            reason: '$id $status');
+        // Talep sahibi kendi konumunu görmeye (ve silmeye) devam eder.
+        expect(await student.get('help_locations/$id'), allowed);
+      }
+    });
+  });
+
+  group('gönüllü: talebi bırakma ve ilerleme', skip: skip, () {
+    final released = {
+      'status': 'open',
+      'acceptedBy': null,
+      'declinedBy': ['vol1'],
+    };
+    const progressFields = [
+      'acceptedAt',
+      'volunteerName',
+      'etaMinutes',
+      'departedAt',
+      'arrivedAt',
+    ];
+
+    Future<void> accepted() async {
+      await student.create('help_requests/h1', helpDoc('stu1'));
+      await volunteer.update('help_requests/h1', {
+        'status': 'accepted',
+        'acceptedBy': 'vol1',
+        'acceptedAt': now,
+        'volunteerName': 'Ayşe',
+        'etaMinutes': 3,
+      });
+    }
+
+    test('kabul eden gönüllü talebi bırakır: talep sıraya döner, konum '
+        'gizlenir ve aynı gönüllüye tekrar sorulmaz', () async {
+      await accepted();
+      await student.create('help_locations/h1', locationDoc('stu1', 'vol1'));
+      expect(
+          await volunteer.update('help_requests/h1', released,
+              remove: progressFields),
+          allowed);
+      expect(await volunteer.get('help_locations/h1'), denied);
+      expect(await volunteer.delete('help_locations/h1'), allowed);
+      // Başka gönüllü artık kabul edebilir; bırakan edemez.
+      expect(
+          await volunteer.update('help_requests/h1',
+              {'status': 'accepted', 'acceptedBy': 'vol1', 'acceptedAt': now}),
+          denied);
+      expect(
+          await volunteer2.update('help_requests/h1',
+              {'status': 'accepted', 'acceptedBy': 'vol2', 'acceptedAt': now}),
+          allowed);
+    });
+
+    test('talebi yalnızca kabul eden gönüllü bırakır; ad ve süre silinmeli, '
+        'reddedenler listesine kendini eklemeli', () async {
+      await accepted();
+      expect(
+          await volunteer2.update(
+              'help_requests/h1', {...released, 'declinedBy': ['vol2']},
+              remove: progressFields),
+          denied);
+      expect(
+          await student.update('help_requests/h1', released,
+              remove: progressFields),
+          denied);
+      // Gönüllünün adı talepte kalamaz.
+      expect(
+          await volunteer.update('help_requests/h1', released,
+              remove: ['acceptedAt', 'etaMinutes']),
+          denied);
+      // Kendini listeye eklemeden bırakamaz.
+      expect(
+          await volunteer.update(
+              'help_requests/h1', {...released, 'declinedBy': <String>[]},
+              remove: progressFields),
+          denied);
+      expect(
+          await volunteer.update('help_requests/h1', released,
+              remove: progressFields),
+          allowed);
+    });
+
+    test('"yola çıktı" ve "yanına vardı" zamanını yalnızca kabul eden '
+        'gönüllü, bir kez yazar', () async {
+      await accepted();
+      expect(await volunteer2.update('help_requests/h1', {'departedAt': now}),
+          denied);
+      expect(await student.update('help_requests/h1', {'arrivedAt': now}),
+          denied);
+      expect(await volunteer.update('help_requests/h1', {'departedAt': now}),
+          allowed);
+      expect(await volunteer.update('help_requests/h1', {'departedAt': now}),
+          denied);
+      expect(
+          await volunteer.update(
+              'help_requests/h1', {'arrivedAt': now, 'etaMinutes': 1}),
+          denied);
+      expect(await volunteer.update('help_requests/h1', {'arrivedAt': now}),
+          allowed);
+    });
+
+    test('gönüllünün telefon numarası talebe yazılamaz', () async {
+      await accepted();
+      expect(
+          await volunteer
+              .update('help_requests/h1', {'volunteerPhone': '5551112233'}),
+          denied);
     });
   });
 

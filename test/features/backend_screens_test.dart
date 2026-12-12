@@ -8,6 +8,7 @@ import 'package:engelsiz_kampus/backend/models/obstacle_report.dart';
 import 'package:engelsiz_kampus/core/router/app_routes.dart';
 import 'package:engelsiz_kampus/core/widgets/accessible_dialog.dart';
 import 'package:engelsiz_kampus/features/report/report_screen.dart';
+import 'package:engelsiz_kampus/features/volunteer/volunteer_route_map.dart';
 import 'package:engelsiz_kampus/location/geo_utils.dart';
 import 'package:engelsiz_kampus/location/location_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -330,10 +331,12 @@ void main() {
         expect(find.textContaining('yolda'), findsNothing);
 
         await tapText(tester, 'Demo: bir gönüllü kabul etsin');
-        final accepted = helpStatusMessage(HelpStatus.accepted, demo: true);
+        // Demo: simüle gönüllünün adı ve süresi "Demo:" ön ekiyle okunur.
+        const accepted =
+            'Demo: Ayşe yardım talebini kabul etti, yaklaşık 3 dakikada '
+            'yanında. Bu bir simülasyon; gerçekte kimse gelmiyor.';
         expect(find.textContaining(accepted), findsWidgets);
         expect(speech.spoken.last, accepted);
-        expect(find.textContaining('dakikada yanında'), findsNothing);
         expect(
           c.read(localBackendProvider).helpLocations[request.id],
           isNotNull,
@@ -391,17 +394,23 @@ void main() {
         await tester.pump(const Duration(seconds: 61));
         await tester.pumpAndSettle();
         expect(
-          find.textContaining(RegExp(r'Yaklaşık bölge: .* civarı')),
+          find.textContaining(RegExp(r'Yaklaşık konum: .* civarı')),
           findsOneWidget,
         );
-        expect(find.textContaining('Koordinat:'), findsNothing);
+        expect(find.textContaining('Uzaklık:'), findsOneWidget);
+        // Test saati gerçek zamanlı: talep "az önce" geldi.
+        expect(find.text('Az önce geldi'), findsOneWidget);
+        expect(find.text('Öğrencinin yanına vardım'), findsNothing);
 
-        await tapText(tester, 'Kabul et');
+        await tapText(tester, 'Talebi Kabul Et');
         await tester.pumpAndSettle();
-        expect(find.textContaining('Koordinat:'), findsOneWidget);
+        expect(find.byType(VolunteerRouteMap), findsOneWidget);
+        expect(find.textContaining('Yol: '), findsOneWidget);
+        expect(find.text('Öğrencinin yanına vardım'), findsOneWidget);
 
-        await tapText(tester, 'Tamamla');
-        expect(find.text('Süren yardımın yok.'), findsOneWidget);
+        await tapText(tester, 'Yardım tamamlandı');
+        expect(find.byType(VolunteerRouteMap), findsNothing);
+        expect(find.text('Yardım tamamlandı'), findsNothing);
         final local = containerOf(tester).read(localBackendProvider);
         expect(local.helpLocations.values, isEmpty);
         expect(local.helpRequests.values.single.status, HelpStatus.completed);

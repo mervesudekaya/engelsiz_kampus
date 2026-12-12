@@ -65,6 +65,11 @@ List<String> rankVolunteers(
   return [for (final v in candidates) v.uid];
 }
 
+/// Demo modunda kabul eden simüle gönüllünün adı ve tahmini varış süresi
+/// (duyurularda "Demo:" ön eki ile okunur).
+const demoVolunteerName = 'Ayşe';
+const demoVolunteerEtaMinutes = 3;
+
 /// Demo: talebin şu an sorulduğu (kabul edebilecek) bir demo gönüllü:
 /// yakın aşamasında sorulanlardan biri, sonra demo gönüllü hesabı ya da
 /// simüle gönüllüler.
