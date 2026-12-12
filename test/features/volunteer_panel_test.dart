@@ -143,7 +143,11 @@ void main() {
     expect(find.textContaining('kesin konumu henüz'), findsOneWidget);
     expect(find.textContaining('telefon numaran paylaşılmaz'), findsOneWidget);
 
+    expect(find.textContaining('paylaşınca yol haritada'), findsOneWidget);
+
     await shareStudentLocation(tester, 'h1');
+    // Konum gelince "paylaşınca çizilecek" mesajı kaybolur.
+    expect(find.textContaining('paylaşınca yol haritada'), findsNothing);
     expect(find.textContaining('kesin konumu henüz'), findsNothing);
     expect(find.textContaining('Yol: '), findsOneWidget);
 

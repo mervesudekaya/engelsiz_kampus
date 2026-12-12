@@ -90,6 +90,10 @@ class _VolunteerBody extends ConsumerStatefulWidget {
 class _VolunteerBodyState extends ConsumerState<_VolunteerBody> {
   String? _message;
 
+  /// "Öğrenci konumunu paylaşınca…" mesajı bu talep için gösteriliyor;
+  /// konum gelince mesaj kaldırılır.
+  String? _awaitingLocationFor;
+
   /// "Kaç dakikadır bekliyor" yazısı güncel kalsın.
   Timer? _clock;
 
@@ -107,8 +111,11 @@ class _VolunteerBodyState extends ConsumerState<_VolunteerBody> {
     super.dispose();
   }
 
-  void _say(String message) {
-    setState(() => _message = message);
+  void _say(String message, {String? awaitingLocationFor}) {
+    setState(() {
+      _message = message;
+      _awaitingLocationFor = awaitingLocationFor;
+    });
   }
 
   Future<void> _setAvailable(bool value) async {
@@ -164,15 +171,21 @@ class _VolunteerBodyState extends ConsumerState<_VolunteerBody> {
           ),
         );
     if (!mounted) return;
-    _say(switch (outcome) {
-      AcceptOutcome.accepted =>
-        'Talebi kabul ettin. Öğrenci konumunu paylaşınca yol haritada '
-            'çizilecek.',
-      AcceptOutcome.alreadyTaken =>
-        'Bu talep başka bir gönüllü tarafından alındı ya da kapandı.',
-      AcceptOutcome.notOffered => 'Bu talep şu an başka gönüllülere soruluyor.',
-      AcceptOutcome.notFound => 'Talep bulunamadı.',
-    });
+    _say(
+      awaitingLocationFor: outcome == AcceptOutcome.accepted
+          ? request.id
+          : null,
+      switch (outcome) {
+        AcceptOutcome.accepted =>
+          'Talebi kabul ettin. Öğrenci konumunu paylaşınca yol haritada '
+              'çizilecek.',
+        AcceptOutcome.alreadyTaken =>
+          'Bu talep başka bir gönüllü tarafından alındı ya da kapandı.',
+        AcceptOutcome.notOffered =>
+          'Bu talep şu an başka gönüllülere soruluyor.',
+        AcceptOutcome.notFound => 'Talep bulunamadı.',
+      },
+    );
   }
 
   Future<void> _decline(HelpRequest request) async {
@@ -183,6 +196,13 @@ class _VolunteerBodyState extends ConsumerState<_VolunteerBody> {
         'gösterilmeyecek.',
       );
     }
+  }
+
+  /// Beklenen konum geldi mi? Geldiyse "paylaşınca çizilecek" mesajı artık
+  /// doğru değil: gösterilmez.
+  bool _locationArrived() {
+    final id = _awaitingLocationFor;
+    return id != null && ref.watch(_helpLocationProvider(id)).value != null;
   }
 
   @override
@@ -216,7 +236,7 @@ class _VolunteerBodyState extends ConsumerState<_VolunteerBody> {
                       'da sınav sırasında kapalı tutabilirsin.',
           ),
         ),
-        if (_message != null)
+        if (_message != null && !_locationArrived())
           Semantics(
             liveRegion: true,
             child: StatusLine(kind: StatusKind.info, text: _message!),
