@@ -28,16 +28,16 @@ enum Maneuver {
 
   /// Cümlede kullanılan fiil öbeği.
   String get phrase => switch (this) {
-    start => 'yola çıkın',
-    straight => 'düz ilerleyin',
-    slightRight => 'hafif sağa yönelin',
-    right => 'sağa dönün',
-    sharpRight => 'keskin sağa dönün',
-    slightLeft => 'hafif sola yönelin',
-    left => 'sola dönün',
-    sharpLeft => 'keskin sola dönün',
-    uTurn => 'geri dönün',
-    arrive => 'hedefe yaklaştınız',
+    start => 'yola çık',
+    straight => 'düz ilerle',
+    slightRight => 'hafif sağa yönel',
+    right => 'sağa dön',
+    sharpRight => 'keskin sağa dön',
+    slightLeft => 'hafif sola yönel',
+    left => 'sola dön',
+    sharpLeft => 'keskin sola dön',
+    uTurn => 'geri dön',
+    arrive => 'hedefe yaklaştın',
   };
 }
 
@@ -88,11 +88,11 @@ List<StepWarning> edgeWarnings(CampusEdge edge) => [
       'Dikkat, ${edge.stairsCount} basamak merdiven var.',
     ),
   if (edge.curbCount == 1)
-    const StepWarning(WarningKind.curb, 'Bordüre dikkat edin.'),
+    const StepWarning(WarningKind.curb, 'Bordüre dikkat et.'),
   if (edge.curbCount > 1)
     StepWarning(
       WarningKind.curb,
-      '${edge.curbCount} bordür var, bordüre dikkat edin.',
+      '${edge.curbCount} bordür var, bordüre dikkat et.',
     ),
   if (edge.hasVehicleCrossing)
     const StepWarning(
@@ -203,7 +203,7 @@ List<GuidanceStep> generateInstructions(CampusGraph graph, RouteResult route) {
     final String shortText;
     if (isLast) {
       instruction = [
-        'Hedefe yaklaştınız: ${node.name}.',
+        'Hedefe yaklaştın: ${node.name}.',
         ?landmarkSentence,
         'Rota tamamlandı.',
       ].join(' ');
@@ -211,17 +211,17 @@ List<GuidanceStep> generateInstructions(CampusGraph graph, RouteResult route) {
     } else {
       final distance = '${nextEdge!.lengthMeters.round()} metre';
       final first = isFirst
-          ? '${node.name} noktasından yola çıkın. ${nextNode!.name} yönünde '
-                '$distance düz ilerleyin.'
+          ? '${node.name} noktasından yola çık. ${nextNode!.name} yönünde '
+                '$distance düz ilerle.'
           : '${node.name} noktasında ${maneuver.phrase}.';
       instruction = [
         first,
         ?landmarkSentence,
-        if (!isFirst) '${nextNode!.name} yönünde $distance ilerleyin.',
+        if (!isFirst) '${nextNode!.name} yönünde $distance ilerle.',
         ...warnings.map((w) => w.text),
       ].join(' ');
       shortText = isFirst
-          ? '${nextNode!.name} yönünde $distance ilerleyin'
+          ? '${nextNode!.name} yönünde $distance ilerle'
           : '${node.name}: ${maneuver.phrase}';
     }
 

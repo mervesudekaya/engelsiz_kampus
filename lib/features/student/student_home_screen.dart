@@ -13,14 +13,12 @@ import '../home/home_providers.dart';
 
 /// Ekran okuyucunun ana ekranda okuduğu düğme etiketleri.
 abstract final class StudentHomeLabels {
-  static const where =
-      'Nereye gitmek istiyorsun? Sesle hedef söylemek için çift dokunun.';
-  static const whereAmI =
-      'Neredeyim? Konumunuzu sesli duymak için çift dokunun.';
-  static const help =
-      'Yardım İste. Gönüllüden yardım istemek için çift dokunun.';
-  static const report =
-      'Engel Bildir. Yoldaki bir engeli bildirmek için çift dokunun.';
+  static const where = 'Nereye gitmek istiyorsun? Gideceğin yeri sesle söyle.';
+  static const pickFromList =
+      'Listeden Hedef Seç. Konuşmadan, hedef listesinden seç.';
+  static const whereAmI = 'Neredeyim? Konumunu sesli duy.';
+  static const help = 'Yardım İste. Gönüllüden yardım iste.';
+  static const report = 'Engel Bildir. Yoldaki bir engeli bildir.';
   static const settings = 'Ayarlar';
 }
 
@@ -36,7 +34,9 @@ String studentStatusLine({required bool? gpsOn, required bool demo}) => [
 ].join(' · ');
 
 /// Öğrenci ana ekranı: üstte tek satır durum, ekranın geri kalanını eşit
-/// paylaşan dört büyük gradyan düğme ve sağ üstte küçük "Ayarlar". Ekran okuyucu
+/// paylaşan beş büyük gradyan düğme (en fazla 5 ana öğe) ve sağ üstte
+/// küçük "Ayarlar". "Listeden Hedef Seç" mikrofon izni vermeyen ya da
+/// kalabalıkta konuşmak istemeyen öğrenci içindir. Ekran okuyucu
 /// sırası: durum, dört düğme, Ayarlar.
 class StudentHomeScreen extends ConsumerStatefulWidget {
   const StudentHomeScreen({super.key});
@@ -79,103 +79,128 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen> {
       demo: demo,
     );
     final detail = _locating ? 'Konum alınıyor…' : _whereAmIResult;
+    // Büyük yazıda düğmeler ekrana sığmaz; "Yardım İste" kaydırmadan
+    // ulaşılabilsin diye ekranın altına sabitlenir.
+    final large = isLargeText(context);
+    final help = BigButton(
+      label: 'Yardım İste',
+      icon: Icons.support_agent,
+      tone: BigButtonTone.hero,
+      semanticsLabel: StudentHomeLabels.help,
+      onPressed: () => context.push(AppRoutes.help),
+    );
 
-    return Scaffold(
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpace.s2),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: (constraints.maxHeight - 2 * AppSpace.s2).clamp(
-                  0,
-                  double.infinity,
-                ),
-              ),
-              child: IntrinsicHeight(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Semantics(
-                            sortKey: const OrdinalSortKey(0),
-                            container: true,
-                            header: true,
-                            liveRegion: true,
-                            child: Text(
-                              status,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpace.s1),
-                        Semantics(
-                          sortKey: const OrdinalSortKey(2),
-                          container: true,
-                          child: _SettingsButton(
-                            onPressed: () =>
-                                context.push(AppRoutes.studentSettings),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpace.s2),
-                    Expanded(
-                      child: Semantics(
-                        sortKey: const OrdinalSortKey(1),
-                        container: true,
-                        explicitChildNodes: true,
-                        child: BigButtonColumn(
-                          fill: true,
-                          buttons: [
-                            BigButton(
-                              label: 'Nereye gitmek istiyorsun?',
-                              icon: Icons.location_on,
-                              tone: BigButtonTone.hero,
-                              semanticsLabel: StudentHomeLabels.where,
-                              onPressed: () =>
-                                  context.push(AppRoutes.voiceDestination),
-                            ),
-                            BigButton(
-                              label: 'Neredeyim?',
-                              icon: Icons.my_location,
-                              tone: BigButtonTone.hero,
-                              detail: detail,
-                              semanticsLabel: detail == null
-                                  ? StudentHomeLabels.whereAmI
-                                  : 'Neredeyim? Son sonuç: $detail. Yeniden '
-                                        'sesli duymak için çift dokunun.',
-                              onPressed: _locating ? null : _whereAmI,
-                            ),
-                            BigButton(
-                              label: 'Yardım İste',
-                              icon: Icons.support_agent,
-                              tone: BigButtonTone.hero,
-                              semanticsLabel: StudentHomeLabels.help,
-                              onPressed: () => context.push(AppRoutes.help),
-                            ),
-                            BigButton(
-                              label: 'Engel Bildir',
-                              icon: Icons.report_problem_outlined,
-                              tone: BigButtonTone.hero,
-                              semanticsLabel: StudentHomeLabels.report,
-                              onPressed: () =>
-                                  context.push(AppRoutes.quickReport),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
+    final header = Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            sortKey: const OrdinalSortKey(0),
+            container: true,
+            header: true,
+            liveRegion: true,
+            child: clampLargeText(
+              child: Text(
+                status,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
           ),
         ),
+        const SizedBox(width: AppSpace.s1),
+        Semantics(
+          sortKey: const OrdinalSortKey(2),
+          container: true,
+          child: _SettingsButton(
+            onPressed: () => context.push(AppRoutes.studentSettings),
+          ),
+        ),
+      ],
+    );
+    final buttons = <Widget>[
+      BigButton(
+        label: 'Nereye gitmek istiyorsun?',
+        icon: Icons.location_on,
+        tone: BigButtonTone.hero,
+        semanticsLabel: StudentHomeLabels.where,
+        onPressed: () => context.push(AppRoutes.voiceDestination),
+      ),
+      BigButton(
+        label: 'Listeden Hedef Seç',
+        icon: Icons.list_alt,
+        tone: BigButtonTone.hero,
+        semanticsLabel: StudentHomeLabels.pickFromList,
+        onPressed: () => context.push(AppRoutes.pickTarget),
+      ),
+      BigButton(
+        label: 'Neredeyim?',
+        icon: Icons.my_location,
+        tone: BigButtonTone.hero,
+        detail: detail,
+        semanticsLabel: detail == null
+            ? StudentHomeLabels.whereAmI
+            : 'Neredeyim? Son sonuç: $detail. Yeniden '
+                  'sesli duymak için seç.',
+        onPressed: _locating ? null : _whereAmI,
+      ),
+      if (!large) help,
+      BigButton(
+        label: 'Engel Bildir',
+        icon: Icons.report_problem_outlined,
+        tone: BigButtonTone.hero,
+        semanticsLabel: StudentHomeLabels.report,
+        onPressed: () => context.push(AppRoutes.quickReport),
+      ),
+    ];
+    Widget column(bool fill) => Semantics(
+      sortKey: const OrdinalSortKey(1),
+      container: true,
+      explicitChildNodes: true,
+      child: BigButtonColumn(fill: fill, buttons: buttons),
+    );
+
+    // Düğmeler ekranın geri kalanını eşit paylaşır; sığmazlarsa (kısa
+    // ekran, büyük yazı) ekran kaydırılır.
+    final scroll = LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpace.s2),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: (constraints.maxHeight - 2 * AppSpace.s2).clamp(
+              0,
+              double.infinity,
+            ),
+          ),
+          child: IntrinsicHeight(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                header,
+                const SizedBox(height: AppSpace.s2),
+                Expanded(child: column(true)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return Scaffold(
+      body: SafeArea(
+        child: large
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: scroll),
+                  Semantics(
+                    sortKey: const OrdinalSortKey(1.5),
+                    container: true,
+                    child: PinnedBottom(child: help),
+                  ),
+                ],
+              )
+            : scroll,
       ),
     );
   }
@@ -202,18 +227,20 @@ class _SettingsButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.s1),
           foregroundColor: theme.colorScheme.onSurface,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.settings_outlined, size: 28),
-            Text(
-              'Ayarlar',
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurface,
-                fontWeight: FontWeight.w700,
+        child: clampLargeText(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.settings_outlined, size: 28),
+              Text(
+                'Ayarlar',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurface,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

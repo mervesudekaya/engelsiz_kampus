@@ -19,12 +19,16 @@ import '../../models/campus_graph.dart';
 
 /// Gönderim sonrası okunan onay.
 const reportReceivedMessage =
-    'Bildiriminiz alındı, kontrol edildikten sonra rotalara yansıyacak.';
+    'Bildirimin alındı, kontrol edildikten sonra rotalara yansıyacak.';
+
+/// Demo modunda gönderim sonrası okunan onay: bildirim kimseye gitmez,
+/// gerçek işlem izlenimi verilmez.
+const reportDemoMessage = 'Demo: bildirim simüle edildi. Kimseye gönderilmedi.';
 
 const reportQueuedMessage =
-    'İnternet bağlantısı yok. Bildiriminiz bu '
+    'İnternet bağlantısı yok. Bildirimin bu '
     'telefonda bekliyor ve henüz gönderilmedi. Bağlantı gelince "Şimdi '
-    'tekrar dene"ye basın.';
+    'tekrar dene"ye bas.';
 
 /// Konum bu doğruluktan kötüyse yol parçası tahmin edilmez.
 const _edgeMaxAccuracy = 30.0;
@@ -103,8 +107,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       _locationProblem = !availability.isAvailable
           ? availability.message
           : fix == null
-          ? 'Konum alınamadı. Bildirimi konumsuz gönderebilirsiniz; '
-                'açıklamaya yeri yazmanız yardımcı olur.'
+          ? 'Konum alınamadı. Bildirimi konumsuz gönderebilirsin; '
+                'açıklamaya yeri yazman yardımcı olur.'
           : null;
     });
   }
@@ -159,8 +163,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
         _locationSummary,
       _edgeSummary,
       'Gönderim zamanı.',
-      'Anonim kullanıcı kimliğiniz. Adınız, telefon numaranız veya e-posta '
-          'adresiniz gönderilmez.',
+      'Anonim kullanıcı kimliğin. Adın, telefon numaran veya e-posta '
+          'adresin gönderilmez.',
     ];
     final result = await showDialog<bool>(
       context: context,
@@ -175,8 +179,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
           const SizedBox(height: 6),
           Text(
             demo
-                ? 'Demo modu: bu bilgiler telefondan çıkmaz, kimseye '
-                      'gönderilmez.'
+                ? 'Demo: bu bilgiler telefondan çıkmaz, kimseye gönderilmez.'
                 : 'Bildirim önce bir yönetici tarafından kontrol edilir; '
                       'rotalar hemen değişmez.',
           ),
@@ -199,7 +202,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
   Future<void> _send() async {
     if (_category == null) {
       setState(() {
-        _result = 'Önce bir engel türü seçin.';
+        _result = 'Önce bir engel türü seç.';
         _resultIsWarning = true;
       });
       return;
@@ -211,7 +214,13 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
         .submit(_buildReport());
     if (!mounted) return;
     final sent = outcome == SubmitOutcome.sent;
-    final message = sent ? reportReceivedMessage : reportQueuedMessage;
+    // Kuyruğa alındıysa (internet yok) bu her zaman açıkça söylenir; demo
+    // modunda gönderim yalnızca simüle edilir.
+    final message = !sent
+        ? reportQueuedMessage
+        : ref.read(backendModeProvider).isDemo
+        ? reportDemoMessage
+        : reportReceivedMessage;
     ref
         .read(ttsServiceProvider)
         .speak(message, priority: SpeechPriority.turn, force: true);
@@ -251,9 +260,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
               const StatusLine(
                 kind: StatusKind.info,
                 icon: Icons.science_outlined,
-                text:
-                    'Demo modu: bildiriminiz yalnızca bu telefonda saklanır, '
-                    'kimseye gönderilmez.',
+                text: 'Demo: bildirim simüle edilir, kimseye gitmez.',
               ),
             if (queued.isNotEmpty) _OutboxCard(count: queued.length),
             if (_result != null) ...[
@@ -334,7 +341,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Bildiriminiz bir yönetici tarafından kontrol edilmeden rotalar '
+              'Bildirimin bir yönetici tarafından kontrol edilmeden rotalar '
               'değişmez.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,

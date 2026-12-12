@@ -57,7 +57,7 @@ class VolunteerScreen extends ConsumerWidget {
                     icon: Icons.lock_outline,
                     text:
                         'Bu ekran gönüllüler içindir. Gönüllü hesabıyla '
-                        'giriş yapın.',
+                        'giriş yap.',
                   ),
                   const SizedBox(height: 16),
                   FilledButton(
@@ -97,7 +97,7 @@ class _VolunteerBodyState extends ConsumerState<_VolunteerBody> {
           setState(
             () => _message =
                 'Bildirim izni verilmedi. Yeni talepleri '
-                'yalnızca bu ekran açıkken görebilirsiniz.',
+                'yalnızca bu ekran açıkken görebilirsin.',
           );
         }
       } else {
@@ -133,7 +133,7 @@ class _VolunteerBodyState extends ConsumerState<_VolunteerBody> {
     setState(
       () => _message = switch (outcome) {
         AcceptOutcome.accepted =>
-          'Talebi kabul ettiniz. Kişinin konumu '
+          'Talebi kabul ettin. Kişinin konumu '
               'paylaşıldığında aşağıda görünecek.',
         AcceptOutcome.alreadyTaken =>
           'Bu talep başka bir gönüllü tarafından alındı ya da kapandı.',
@@ -157,7 +157,7 @@ class _VolunteerBodyState extends ConsumerState<_VolunteerBody> {
             kind: StatusKind.info,
             icon: Icons.science_outlined,
             text:
-                'Demo modu: yalnızca bu telefonda oluşturulan demo talepleri '
+                'Demo: yalnızca bu telefonda oluşturulan demo talepleri '
                 'görünür; gerçek kişilere bildirim gitmez.',
           ),
         SwitchListTile(
@@ -166,8 +166,8 @@ class _VolunteerBodyState extends ConsumerState<_VolunteerBody> {
           title: Text('Müsaitim', style: theme.textTheme.titleLarge),
           subtitle: Text(
             user.isAvailable
-                ? 'Açık: yeni yardım taleplerini görüyorsunuz.'
-                : 'Kapalı: yeni talepler size gösterilmez.',
+                ? 'Açık: yeni yardım taleplerini görüyorsun.'
+                : 'Kapalı: yeni talepler sana gösterilmez.',
           ),
         ),
         if (_message != null)
@@ -180,7 +180,7 @@ class _VolunteerBodyState extends ConsumerState<_VolunteerBody> {
           AsyncData(:final value) when value.isEmpty => [
             const StatusLine(
               kind: StatusKind.info,
-              text: 'Süren yardımınız yok.',
+              text: 'Süren yardımın yok.',
             ),
           ],
           AsyncData(:final value) => [
@@ -195,7 +195,7 @@ class _VolunteerBodyState extends ConsumerState<_VolunteerBody> {
         if (!user.isAvailable)
           const StatusLine(
             kind: StatusKind.info,
-            text: 'Talepleri görmek için "Müsaitim"i açın.',
+            text: 'Talepleri görmek için "Müsaitim"i aç.',
           )
         else
           ...switch (ref.watch(_openRequestsProvider)) {
@@ -236,7 +236,7 @@ class _VolunteerBodyState extends ConsumerState<_VolunteerBody> {
                           ),
                           child: Text(
                             r.requesterUid == user.uid
-                                ? 'Kendi talebiniz'
+                                ? 'Kendi talebin'
                                 : 'Kabul et',
                             semanticsLabel:
                                 '${r.type.label}, '

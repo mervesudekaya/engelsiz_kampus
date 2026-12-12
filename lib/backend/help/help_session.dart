@@ -8,6 +8,7 @@ import '../../core/services/announcer.dart';
 import '../../core/services/service_providers.dart';
 import '../../guidance/haptic_service.dart';
 import '../../location/location_service.dart';
+import '../backend_mode.dart';
 import '../backend_providers.dart';
 import '../models/help_request.dart';
 import 'approximate_area.dart';
@@ -15,43 +16,62 @@ import 'approximate_area.dart';
 /// Talep sahibinin ekranda göreceği ve duyacağı durum cümlesi.
 ///
 /// Bilerek "gönüllü yolda" gibi bir şey SÖYLENMEZ: uygulama gönüllünün
-/// gerçekten yola çıkıp çıkmadığını bilmez.
-String helpStatusMessage(HelpStatus status) => switch (status) {
+/// gerçekten yola çıkıp çıkmadığını bilmez. Demo modunda talep kimseye
+/// gitmez; bu yüzden gerçek işlem izlenimi veren cümleler yerine
+/// simülasyon olduğu açıkça söylenir.
+String helpStatusMessage(HelpStatus status, {bool demo = false}) =>
+    demo ? _demoHelpStatusMessage(status) : _realHelpStatusMessage(status);
+
+String _realHelpStatusMessage(HelpStatus status) => switch (status) {
   HelpStatus.open =>
-    'Gönüllü aranıyor. Talebiniz müsait gönüllülere iletildi; henüz '
+    'Gönüllü aranıyor. Talebin müsait gönüllülere iletildi; henüz '
         'kabul eden olmadı.',
   HelpStatus.accepted =>
-    'Bir gönüllü talebinizi kabul etti. Konumunuz '
+    'Bir gönüllü talebini kabul etti. Konumun '
         'yardım süresince yalnızca bu gönüllüyle paylaşılıyor.',
   HelpStatus.completed => 'Yardım tamamlandı. Konum paylaşımı durduruldu.',
   HelpStatus.cancelled =>
     'Yardım talebi iptal edildi. Konum paylaşımı durduruldu.',
   HelpStatus.expired =>
-    'Şu anda talebinizi kabul eden gönüllü olmadı. '
-        'Yeniden deneyebilir ya da çevrenizdekilerden veya kampüs '
-        'güvenliğinden yardım isteyebilirsiniz.',
+    'Şu anda talebini kabul eden gönüllü olmadı. '
+        'Yeniden deneyebilir ya da çevrendekilerden veya kampüs '
+        'güvenliğinden yardım isteyebilirsin.',
+};
+
+String _demoHelpStatusMessage(HelpStatus status) => switch (status) {
+  HelpStatus.open =>
+    'Demo: talep simüle edildi. Gerçek bir gönüllüye gönderilmedi.',
+  HelpStatus.accepted =>
+    'Demo: gönüllü kabulü simüle edildi. Gerçekte kimse gelmiyor; '
+        'konumun kimseyle paylaşılmıyor.',
+  HelpStatus.completed => 'Demo: simüle edilen yardım tamamlandı.',
+  HelpStatus.cancelled => 'Demo: simüle edilen talep iptal edildi.',
+  HelpStatus.expired =>
+    'Demo: simüle edilen talebi kabul eden olmadı. Gerçek yardım için '
+        'çevrendekilerden veya kampüs güvenliğinden yardım iste.',
 };
 
 /// Talebin güncel durumu, kabul edildiyse gönüllünün adı ve tahmini
-/// süresiyle: "Ayşe yardım talebinizi kabul etti, yaklaşık 3 dakikada
-/// yanınızda." Ad ya da süre bilinmiyorsa uydurulmaz, söylenmez.
-String helpStatusSentence(HelpRequest request) {
-  if (request.status != HelpStatus.accepted) {
-    return helpStatusMessage(request.status);
+/// süresiyle: "Ayşe yardım talebini kabul etti, yaklaşık 3 dakikada
+/// yanında." Ad ya da süre bilinmiyorsa uydurulmaz, söylenmez. Demo
+/// modunda ad ve süre söylenmez.
+String helpStatusSentence(HelpRequest request, {bool demo = false}) {
+  if (demo || request.status != HelpStatus.accepted) {
+    return helpStatusMessage(request.status, demo: demo);
   }
   final who = request.volunteerName ?? 'Bir gönüllü';
   final eta = request.etaMinutes;
   final first = eta == null
-      ? '$who yardım talebinizi kabul etti.'
-      : '$who yardım talebinizi kabul etti, yaklaşık $eta dakikada '
-            'yanınızda.';
-  return '$first Konumunuz yalnızca bu gönüllüyle paylaşılıyor.';
+      ? '$who yardım talebini kabul etti.'
+      : '$who yardım talebini kabul etti, yaklaşık $eta dakikada '
+            'yanında.';
+  return '$first Konumun yalnızca bu gönüllüyle paylaşılıyor.';
 }
 
 /// Talep göndermeden önce gösterilen onay metni.
 const helpConsentText =
-    'Talebiniz kabul edilirse konumunuz yalnızca '
-    'eşleştiğiniz gönüllüyle, yardım süresince paylaşılır.';
+    'Talebin kabul edilirse konumun yalnızca '
+    'eşleştiğin gönüllüyle, yardım süresince paylaşılır.';
 
 class HelpSessionState {
   final HelpRequest? request;
@@ -90,6 +110,8 @@ class HelpSession extends Notifier<HelpSessionState> {
     return const HelpSessionState();
   }
 
+  bool get _demo => ref.read(backendModeProvider).isDemo;
+
   void _say(String text, {HapticPattern? haptic}) {
     // Ekran okuyucu açıksa o okur, değilse TTS (ikisi aynı anda konuşmaz).
     ref.read(announcerProvider).say(text);
@@ -99,7 +121,7 @@ class HelpSession extends Notifier<HelpSessionState> {
   Future<void> start(HelpType type, {String? note}) async {
     final user = await ref.read(authServiceProvider).ensureSignedIn();
     if (user == null) {
-      throw StateError('Oturum açılamadı. İnternet bağlantısını kontrol edin.');
+      throw StateError('Oturum açılamadı. İnternet bağlantını kontrol et.');
     }
     final location = ref.read(locationServiceProvider);
     LocationFix? fix;
@@ -124,11 +146,14 @@ class HelpSession extends Notifier<HelpSessionState> {
     state = HelpSessionState(
       request: request,
       note: fix == null
-          ? 'Konumunuz alınamadı; gönüllüler bölgenizi göremeyecek. Notta '
-                'nerede olduğunuzu yazabilirsiniz.'
+          ? 'Konumun alınamadı; gönüllüler bölgeni göremeyecek. Notta '
+                'nerede olduğunu yazabilirsin.'
           : null,
     );
-    _say(helpStatusMessage(HelpStatus.open), haptic: HapticPattern.general);
+    _say(
+      helpStatusMessage(HelpStatus.open, demo: _demo),
+      haptic: HapticPattern.general,
+    );
 
     _requestSub = help.watch(request.id).listen(_onUpdate);
     _expireTimer = Timer(noVolunteerTimeout, _expireIfStillOpen);
@@ -144,7 +169,7 @@ class HelpSession extends Notifier<HelpSessionState> {
     );
     if (previous != request.status && request.status != HelpStatus.open) {
       _say(
-        helpStatusSentence(request),
+        helpStatusSentence(request, demo: _demo),
         haptic: request.status == HelpStatus.accepted
             ? HapticPattern.turn
             : HapticPattern.general,

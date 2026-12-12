@@ -102,7 +102,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
       context.push(AppRoutes.compareRoute(nodeId, widget.targetId!));
     } else if (nodeId != null) {
       setState(
-        () => _gpsMessage = 'Zaten hedefin yakınındasınız. ${result.message}',
+        () => _gpsMessage = 'Zaten hedefin yakınındasın. ${result.message}',
       );
     }
   }
@@ -122,7 +122,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
             kind: StatusKind.warning,
             text:
                 'Seçilen hedef kampüs haritasında bulunamadı. Geri dönüp '
-                'yeniden hedef seçin.',
+                'yeniden hedef seç.',
           ),
         ),
       );
@@ -158,8 +158,8 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
     final stops = rest.where((n) => n.type == NodeType.stop).toList();
 
     final question = _pickingTarget
-        ? 'Nereye gitmek istiyorsunuz?'
-        : 'Nereden başlıyorsunuz?';
+        ? 'Nereye gitmek istiyorsun?'
+        : 'Nereden başlıyorsun?';
 
     final items = <Widget>[
       if (target != null && !student) ...[
@@ -177,8 +177,8 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Konumunuzu GPS ile bulabilir ya da bulunduğunuz '
-                  'yeri aşağıdaki listeden seçebilirsiniz.',
+                  'Konumunu GPS ile bulabilir ya da bulunduğun '
+                  'yeri aşağıdaki listeden seçebilirsin.',
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 12),
@@ -249,7 +249,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
         liveRegion: true,
         child: Text(
           candidates.isEmpty
-              ? 'Aramanıza uyan konum yok.'
+              ? 'Aramana uyan konum yok.'
               : '${candidates.length} konum listeleniyor.',
           style: theme.textTheme.bodyMedium,
         ),
@@ -277,7 +277,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
     }
     return Scaffold(
       appBar: AppBar(
-        title: Text(_pickingTarget ? 'Hedef seçin' : 'Başlangıç noktası'),
+        title: Text(_pickingTarget ? 'Hedef seç' : 'Başlangıç noktası'),
       ),
       body: SafeArea(
         top: false,

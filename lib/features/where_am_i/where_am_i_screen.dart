@@ -90,7 +90,7 @@ class _WhereAmIScreenState extends ConsumerState<WhereAmIScreen> {
             if (_loading)
               Semantics(
                 liveRegion: true,
-                label: 'Konumunuz alınıyor',
+                label: 'Konumun alınıyor',
                 child: const Padding(
                   padding: EdgeInsets.all(24),
                   child: Center(child: CircularProgressIndicator()),

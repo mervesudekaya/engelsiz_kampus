@@ -152,7 +152,7 @@ Erişilebilir rota:  maliyet = uzunluk
 ```
 
 - Cezalar metre cinsindendir ve "bu engelden kaçınmak için kaç metre fazladan yürümeye değer?" sorusunun cevabıdır. Örneğin 12 basamaklı 40 m'lik bir merdiven 40 + 600 = 640 maliyet alır; 150 m'lik rampalı yol tercih edilir.
-- **"Merdivenden kesinlikle kaçın"** ayarı açıkken merdivenli kenarlar ceza almaz, aramadan tamamen çıkarılır. Merdivensiz bir yol yoksa "rota yok" denir.
+- **"Merdivenleri asla kullanma"** ayarı açıkken merdivenli kenarlar ceza almaz, aramadan tamamen çıkarılır. Merdivensiz bir yol yoksa "rota yok" denir.
 - Navigasyon her zaman yukarıdaki varsayılan katsayıları kullanır. Katsayılar `lib/routing/route_cost.dart` içindeki `RouteCostSettings` sınıfındadır.
 
 ## Rota Analizi ekranı

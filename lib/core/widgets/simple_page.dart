@@ -6,6 +6,27 @@ import '../theme/app_theme.dart';
 /// Öğrenci ekranlarında dokunma alanlarının en küçük boyutu (64 x 64 dp).
 const double simpleMinTarget = 64;
 
+/// Zaten büyük olan yazılar (başlık, büyük düğme) en fazla bu kadar büyür.
+/// Uygulama içi %150 ile sistem %200 çarpılınca 3 kat olur; 24 sp'lik
+/// düğme yazısı 72 sp'ye çıkıp sözcükler ortadan bölünür. Android 14'ün
+/// doğrusal olmayan yazı büyütmesi gibi: küçük metin tam büyür, büyük
+/// metin daha az.
+const double largeTextMaxScale = 1.8;
+
+/// Yazı bu kattan büyükse "büyük yazı" düzeni kullanılır (ör. "Yardım
+/// İste" ekranın altına sabitlenir).
+const double largeTextLayoutThreshold = 1.3;
+
+bool isLargeText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(1) > largeTextLayoutThreshold;
+
+/// Büyük yazıları [largeTextMaxScale] ile sınırlar.
+Widget clampLargeText({required Widget child}) =>
+    MediaQuery.withClampedTextScaling(
+      maxScaleFactor: largeTextMaxScale,
+      child: child,
+    );
+
 /// Sade ekran iskeleti (öğrenci arayüzü).
 ///
 /// - Ekran okuyucu önce [title]'ı (ekranın amacı, tek cümle) okur, sonra
@@ -25,6 +46,10 @@ class SimplePage extends StatelessWidget {
   /// Başlığın altında, içerikten önce okunan ek cümle (ör. durum).
   final Widget? subtitle;
 
+  /// Kaydırılan alanın altında, ekrana sabit duran öğe (ör. büyük yazıda
+  /// "Yardım İste"). Her zaman görünür ve ulaşılabilir.
+  final Widget? pinned;
+
   const SimplePage({
     super.key,
     required this.title,
@@ -33,6 +58,7 @@ class SimplePage extends StatelessWidget {
     this.onBack,
     this.fill = true,
     this.subtitle,
+    this.pinned,
   });
 
   @override
@@ -55,10 +81,12 @@ class SimplePage extends StatelessWidget {
       container: true,
       header: true,
       namesRoute: true,
-      child: Text(
-        title,
-        style: theme.textTheme.headlineSmall?.copyWith(
-          fontWeight: FontWeight.w800,
+      child: clampLargeText(
+        child: Text(
+          title,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
         ),
       ),
     );
@@ -69,7 +97,7 @@ class SimplePage extends StatelessWidget {
             container: true,
             child: Padding(
               padding: const EdgeInsets.only(top: AppSpace.s1),
-              child: subtitle,
+              child: clampLargeText(child: subtitle!),
             ),
           );
     Widget body(List<Widget> items) => Semantics(
@@ -121,8 +149,52 @@ class SimplePage extends StatelessWidget {
               children: [...head, body(children)],
             ),
           );
-    return Scaffold(body: SafeArea(child: content));
+    final bottom = pinned;
+    return Scaffold(
+      body: SafeArea(
+        child: bottom == null
+            ? content
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: content),
+                  Semantics(
+                    sortKey: const OrdinalSortKey(2.5),
+                    container: true,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpace.s2,
+                        0,
+                        AppSpace.s2,
+                        AppSpace.s2,
+                      ),
+                      child: bottom,
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
   }
+}
+
+/// Ekranın altına sabitlenen öğe: [SimplePage.pinned] ile aynı görünüm,
+/// kendi düzenini kuran ekranlar (öğrenci ana ekranı) için.
+class PinnedBottom extends StatelessWidget {
+  final Widget child;
+
+  const PinnedBottom({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      AppSpace.s2,
+      0,
+      AppSpace.s2,
+      AppSpace.s2,
+    ),
+    child: child,
+  );
 }
 
 /// Sol üstteki büyük "Geri" düğmesi (en az 64 x 64 dp).
@@ -134,18 +206,20 @@ class BigBackButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return OutlinedButton.icon(
-      onPressed: onPressed,
-      icon: const Icon(Icons.arrow_back, size: 28),
-      label: const Text('Geri'),
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(120, simpleMinTarget),
-        textStyle: theme.textTheme.titleLarge?.copyWith(
-          fontWeight: FontWeight.w700,
-        ),
-        side: BorderSide(color: theme.colorScheme.outline, width: 2),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.control),
+    return clampLargeText(
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: const Icon(Icons.arrow_back, size: 28),
+        label: const Text('Geri'),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(120, simpleMinTarget),
+          textStyle: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+          side: BorderSide(color: theme.colorScheme.outline, width: 2),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.control),
+          ),
         ),
       ),
     );
@@ -240,29 +314,31 @@ class BigButton extends StatelessWidget {
       ),
     };
 
-    final text = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          label,
-          textAlign: TextAlign.center,
-          style: (labelStyle ?? theme.textTheme.headlineSmall)?.copyWith(
-            color: foreground,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        if (detail != null) ...[
-          const SizedBox(height: AppSpace.s1),
+    final text = clampLargeText(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
           Text(
-            detail!,
+            label,
             textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium?.copyWith(
+            style: (labelStyle ?? theme.textTheme.headlineSmall)?.copyWith(
               color: foreground,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w800,
             ),
           ),
+          if (detail != null) ...[
+            const SizedBox(height: AppSpace.s1),
+            Text(
+              detail!,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: foreground,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
     );
 
     return Semantics(

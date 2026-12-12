@@ -369,6 +369,46 @@ void main() {
     await _shot(tester, '33_ogrenci_ana_ekran_buyuk_yazi');
   });
 
+  // En büyük yazı: uygulama içi "Çok büyük" (%150) ve sistem %200.
+  group('öğrenci en büyük yazı', () {
+    const small = Size(360, 760);
+    Future<void> biggest(WidgetTester tester, {List<ListenResult>? heard}) =>
+        student(
+          tester,
+          size: small,
+          systemTextScale: 2.0,
+          prefs: {'textScale': 1.5},
+          heard: heard,
+        );
+
+    testWidgets('ana ekran', (tester) async {
+      await biggest(tester);
+      await _shot(tester, '40_buyuk_yazi_ana_ekran');
+    });
+
+    testWidgets('navigasyon', (tester) async {
+      await biggest(tester);
+      await goTo(tester, AppRoutes.navigate('n01', 'n04', 'erisilebilir'));
+      await _shot(tester, '41_buyuk_yazi_navigasyon');
+    });
+
+    testWidgets('yardım', (tester) async {
+      await biggest(tester);
+      await goTo(tester, AppRoutes.help);
+      await _shot(tester, '42_buyuk_yazi_yardim_tur');
+      await tap(tester, 'Kayboldum');
+      await _shot(tester, '43_buyuk_yazi_yardim_onay');
+      await tap(tester, 'Evet, yardım iste');
+      await _shot(tester, '44_buyuk_yazi_yardim_durum');
+    });
+
+    testWidgets('engel bildir', (tester) async {
+      await biggest(tester);
+      await goTo(tester, AppRoutes.quickReport);
+      await _shot(tester, '45_buyuk_yazi_engel_bildir');
+    });
+  });
+
   testWidgets('öğrenci yüksek kontrast', (tester) async {
     await student(tester, prefs: {'highContrast': true});
     await _shot(tester, '34_ogrenci_ana_ekran_yuksek_kontrast');

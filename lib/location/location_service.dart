@@ -58,15 +58,15 @@ enum LocationAvailability {
   String get message => switch (this) {
     available => 'Konum alınabiliyor.',
     serviceDisabled =>
-      'Telefonunuzun konum servisi kapalı. Açmak için telefon ayarlarına '
-          'gidin veya başlangıç noktasını listeden seçin.',
+      'Telefonunun konum servisi kapalı. Açmak için telefon ayarlarına '
+          'git veya başlangıç noktasını listeden seç.',
     permissionDenied =>
-      'Konum izni verilmedi. Başlangıç noktasını listeden seçebilirsiniz.',
+      'Konum izni verilmedi. Başlangıç noktasını listeden seçebilirsin.',
     permissionDeniedForever =>
       'Konum izni kalıcı olarak reddedilmiş. İzni uygulama ayarlarından '
-          'açabilir veya başlangıç noktasını listeden seçebilirsiniz.',
+          'açabilir veya başlangıç noktasını listeden seçebilirsin.',
     unsupported =>
-      'Bu cihazda konum alınamıyor. Başlangıç noktasını listeden seçin.',
+      'Bu cihazda konum alınamıyor. Başlangıç noktasını listeden seç.',
   };
 }
 
@@ -141,8 +141,7 @@ class GpsLocationService implements LocationService {
         // "her zaman" konum izni istenmez.
         foregroundNotificationConfig: const ForegroundNotificationConfig(
           notificationTitle: 'Engelsiz Kampüs',
-          notificationText:
-              'Sesli yönlendirme sürüyor; konumunuz kullanılıyor.',
+          notificationText: 'Sesli yönlendirme sürüyor; konumun kullanılıyor.',
           notificationChannelName: 'Sesli yönlendirme',
           enableWakeLock: true,
           setOngoing: true,

@@ -53,7 +53,7 @@ Future<void> switchDemoRole(WidgetTester tester, String roleLabel) async {
   // Öğrenci arayüzünden gönüllü / yönetici arayüzüne geçilince yığın
   // sekmeli ana sayfaya döner; aynı arayüzde kalınırsa giriş ekranı açıktır.
   if (find.text('Demo rolü').evaluate().isNotEmpty) {
-    await tester.pageBack();
+    await pageBackTr(tester);
     await tester.pumpAndSettle();
   }
 }
@@ -77,10 +77,7 @@ void main() {
       await goTo(tester, AppRoutes.report);
 
       expect(
-        find.textContaining(
-          'Demo modu: bildiriminiz yalnızca bu '
-          'telefonda saklanır',
-        ),
+        find.textContaining('Demo: bildirim simüle edilir, kimseye gitmez.'),
         findsOneWidget,
       );
       for (final c in ReportCategory.values) {
@@ -110,8 +107,8 @@ void main() {
       );
       await tapText(tester, 'Gönder');
 
-      expect(find.text(reportReceivedMessage), findsOneWidget);
-      expect(speech.spoken.last, reportReceivedMessage);
+      expect(find.text(reportDemoMessage), findsOneWidget);
+      expect(speech.spoken.last, reportDemoMessage);
       final saved = containerOf(tester)
           .read(localBackendProvider)
           .reports
@@ -140,7 +137,7 @@ void main() {
       await pumpApp(tester, size: tall, role: UserRole.volunteer);
       await goTo(tester, AppRoutes.report);
       await tapText(tester, 'Bildirimi gönder');
-      expect(find.text('Önce bir engel türü seçin.'), findsOneWidget);
+      expect(find.text('Önce bir engel türü seç.'), findsOneWidget);
       expect(find.text('Şu bilgiler gönderilecek'), findsNothing);
     });
 
@@ -223,7 +220,7 @@ void main() {
         // Erişilebilir rota şu an Rampa Başı'ndan (e04) geçiyor.
         await goTo(tester, AppRoutes.routeSteps('n01', 'n04', 'erisilebilir'));
         expect(find.textContaining('Rampa Başı'), findsOneWidget);
-        await tester.pageBack();
+        await pageBackTr(tester);
         await tester.pumpAndSettle();
 
         await switchDemoRole(tester, 'Yönetici');
@@ -250,11 +247,11 @@ void main() {
         final obstacle = c.read(localBackendProvider).obstacles.values.single;
         expect(obstacle.expiresAt.difference(obstacle.createdAt).inDays, 7);
 
-        await tester.pageBack();
+        await pageBackTr(tester);
         await tester.pumpAndSettle();
         await goTo(tester, AppRoutes.routeSteps('n01', 'n04', 'erisilebilir'));
         expect(find.textContaining('Rampa Başı'), findsNothing);
-        await tester.pageBack();
+        await pageBackTr(tester);
         await tester.pumpAndSettle();
 
         await goTo(tester, AppRoutes.admin);
@@ -309,7 +306,7 @@ void main() {
           location: SimulatedLocationService(initialFix: fixAt(square)),
         );
         await goTo(tester, AppRoutes.help);
-        expect(find.text('Ne tür yardım istiyorsunuz?'), findsOneWidget);
+        expect(find.text('Ne tür yardım istiyorsun?'), findsOneWidget);
         await tapText(tester, HelpType.findEntrance.label);
 
         expect(find.text(helpConsentQuestion), findsOneWidget);
@@ -317,7 +314,7 @@ void main() {
         expect(c.read(localBackendProvider).helpRequests.values, isEmpty);
         // Geri: türe dönülür, hiçbir şey gönderilmez.
         await tapText(tester, 'Geri');
-        expect(find.text('Ne tür yardım istiyorsunuz?'), findsOneWidget);
+        expect(find.text('Ne tür yardım istiyorsun?'), findsOneWidget);
         expect(c.read(localBackendProvider).helpRequests.values, isEmpty);
 
         await tapText(tester, HelpType.findEntrance.label);
@@ -325,21 +322,17 @@ void main() {
         final request = c.read(localBackendProvider).helpRequests.values.single;
         expect(request.status, HelpStatus.open);
         expect(
-          find.textContaining(helpStatusMessage(HelpStatus.open)),
+          find.textContaining(helpStatusMessage(HelpStatus.open, demo: true)),
           findsWidgets,
         );
         expect(c.read(localBackendProvider).helpLocations[request.id], isNull);
         expect(find.textContaining('yolda'), findsNothing);
 
         await tapText(tester, 'Demo: bir gönüllü kabul etsin');
-        expect(
-          find.textContaining('Demo gönüllü yardım talebinizi kabul etti.'),
-          findsWidgets,
-        );
-        expect(
-          speech.spoken.last,
-          startsWith('Demo gönüllü yardım talebinizi kabul etti.'),
-        );
+        final accepted = helpStatusMessage(HelpStatus.accepted, demo: true);
+        expect(find.textContaining(accepted), findsWidgets);
+        expect(speech.spoken.last, accepted);
+        expect(find.textContaining('dakikada yanında'), findsNothing);
         expect(
           c.read(localBackendProvider).helpLocations[request.id],
           isNotNull,
@@ -385,7 +378,7 @@ void main() {
         await tapTab(tester, 'Profil');
         await tapText(tester, 'Gönüllü paneli');
         expect(
-          find.text('Talepleri görmek için "Müsaitim"i açın.'),
+          find.text('Talepleri görmek için "Müsaitim"i aç.'),
           findsOneWidget,
         );
         await tapText(tester, 'Müsaitim');
@@ -400,7 +393,7 @@ void main() {
         expect(find.textContaining('Koordinat:'), findsOneWidget);
 
         await tapText(tester, 'Tamamla');
-        expect(find.text('Süren yardımınız yok.'), findsOneWidget);
+        expect(find.text('Süren yardımın yok.'), findsOneWidget);
         final local = containerOf(tester).read(localBackendProvider);
         expect(local.helpLocations.values, isEmpty);
         expect(local.helpRequests.values.single.status, HelpStatus.completed);

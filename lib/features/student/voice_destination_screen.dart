@@ -14,7 +14,7 @@ import '../../models/campus_node.dart';
 import '../destination/voice_match.dart';
 import '../home/home_providers.dart';
 
-const voicePrompt = 'Gitmek istediğiniz yeri söyleyin';
+const voicePrompt = 'Gitmek istediğin yeri söyle';
 
 enum _Phase { prompting, listening, choices }
 
@@ -91,7 +91,7 @@ class _VoiceDestinationScreenState
           announcer.say(
             '${matches.length} yer bulundu: '
             '${joinTurkish([for (final m in matches) m.name])}. '
-            'Gitmek istediğinizi seçin.',
+            'Gitmek istediğini seç.',
           );
         }
     }
@@ -110,14 +110,12 @@ class _VoiceDestinationScreenState
     final listButton = BigButton(
       label: 'Listeden Seç',
       icon: Icons.list,
-      semanticsLabel:
-          'Listeden seç. Konuşmadan, hedef listesinden seçmek için çift '
-          'dokunun.',
+      semanticsLabel: 'Listeden seç. Konuşmadan, hedef listesinden seç.',
       onPressed: _toList,
     );
     if (_phase == _Phase.choices) {
       return SimplePage(
-        title: 'Hangisine gitmek istiyorsunuz?',
+        title: 'Hangisine gitmek istiyorsun?',
         children: [
           Expanded(
             child: BigButtonColumn(
@@ -128,8 +126,7 @@ class _VoiceDestinationScreenState
                     label: node.name,
                     icon: Icons.location_on,
                     tone: BigButtonTone.hero,
-                    semanticsLabel:
-                        '${node.name}. Bu yere rota için çift dokunun.',
+                    semanticsLabel: '${node.name}. Bu yere rota bul.',
                     onPressed: () {
                       _leaving = true;
                       context.pushReplacement(AppRoutes.routeFoundFor(node.id));

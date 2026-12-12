@@ -73,7 +73,7 @@ void main() {
       expect(
         a.text,
         startsWith(
-          'Konumunuz kesin belirlenemiyor, en yakın kayıtlı nokta '
+          'Konumun kesin belirlenemiyor, en yakın kayıtlı nokta '
           'Merkez Meydan olabilir',
         ),
       );
@@ -83,7 +83,7 @@ void main() {
     test('konum yoksa alınamadığını söyler', () {
       expect(
         describeWhereAmI(graph, null).text,
-        startsWith('Konumunuz alınamadı.'),
+        startsWith('Konumun alınamadı.'),
       );
     });
 
@@ -93,7 +93,7 @@ void main() {
       final poor = fixAt(nearSquare, accuracy: 50);
       final r = startNodeFromFix(poor, describeWhereAmI(graph, poor));
       expect(r.nodeId, isNull);
-      expect(r.message, contains('listeden seçin'));
+      expect(r.message, contains('listeden seç'));
     });
   });
 }

@@ -144,7 +144,7 @@ class _ActiveNavigationScreenState
           title: const Text('Rota bitirilsin mi?'),
           content: const Text(
             'Sesli yönlendirme duracak. Yeniden başlatmak için rotayı '
-            'tekrar seçmeniz gerekir.',
+            'tekrar seçmen gerekir.',
           ),
           actions: [
             TextButton(
@@ -171,7 +171,7 @@ class _ActiveNavigationScreenState
       confirmed = _student
           ? await confirmBig(
               context,
-              question: 'Rotayı bitirmek istiyor musunuz?',
+              question: 'Rotayı bitirmek istiyor musun?',
               yes: 'Evet, bitir',
               no: 'Hayır, devam et',
               yesIcon: Icons.stop_circle_outlined,
@@ -237,17 +237,17 @@ class _ActiveNavigationScreenState
     final fix = engine.lastFix;
 
     final (statusKind, statusText) = switch (status) {
-      GuidanceStatus.arrived => (StatusKind.good, 'Hedefe yaklaştınız.'),
+      GuidanceStatus.arrived => (StatusKind.good, 'Hedefe yaklaştın.'),
       GuidanceStatus.noRoute => (StatusKind.warning, 'Rota bulunamadı.'),
       GuidanceStatus.paused => (StatusKind.info, 'Navigasyon duraklatıldı.'),
       GuidanceStatus.ended => (StatusKind.info, 'Rota sonlandırıldı.'),
       _ when engine.isOffRoute => (
         StatusKind.warning,
         engine.reroutePending
-            ? 'Rotadan çıktınız. Yeni rota birazdan hesaplanacak.'
-            : 'Rotadan çıktınız.',
+            ? 'Rotadan çıktın. Yeni rota birazdan hesaplanacak.'
+            : 'Rotadan çıktın.',
       ),
-      _ => (StatusKind.good, 'Rotadasınız.'),
+      _ => (StatusKind.good, 'Rotadasın.'),
     };
 
     final accuracy = fix?.accuracyMeters;
@@ -422,9 +422,7 @@ extension on _ActiveNavigationScreenState {
             label: 'Neredeyim?',
             icon: Icons.my_location,
             vertical: true,
-            semanticsLabel:
-                'Neredeyim? Konumunuzu sesli duymak için çift '
-                'dokunun.',
+            semanticsLabel: 'Neredeyim? Konumunu sesli duy.',
             onPressed: engine.whereAmI,
           );
           final help = BigButton(
@@ -433,9 +431,12 @@ extension on _ActiveNavigationScreenState {
             vertical: true,
             semanticsLabel:
                 'Yardım iste. Rota devam ederken gönüllüden '
-                'yardım istemek için çift dokunun.',
+                'yardım iste.',
             onPressed: () => context.push(AppRoutes.help),
           );
+          // Büyük yazıda "Yardım İste" kaydırmadan ulaşılabilsin diye
+          // ekranın altına sabitlenir.
+          final large = isLargeText(context);
           final children = <Widget>[
             Expanded(
               flex: 2,
@@ -449,8 +450,9 @@ extension on _ActiveNavigationScreenState {
               ),
             ),
             const SizedBox(height: 12),
-            // Çok büyük yazıda yan yana sığmazsa alt alta.
-            if (MediaQuery.textScalerOf(context).scale(1) <= 1.3)
+            if (large)
+              where
+            else
               IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -460,19 +462,14 @@ extension on _ActiveNavigationScreenState {
                     Expanded(child: help),
                   ],
                 ),
-              )
-            else ...[
-              where,
-              const SizedBox(height: 12),
-              help,
-            ],
+              ),
             const SizedBox(height: 12),
             BigButton(
               label: 'Rotayı Bitir',
               icon: Icons.stop_circle_outlined,
               tone: BigButtonTone.danger,
               semanticsLabel: engine.status == GuidanceStatus.arrived
-                  ? 'Rotayı bitir. Hedefe vardınız.'
+                  ? 'Rotayı bitir. Hedefe vardın.'
                   : 'Rotayı bitir. Önce onay sorulur.',
               onPressed: _confirmEnd,
             ),
@@ -481,6 +478,7 @@ extension on _ActiveNavigationScreenState {
             title: _simulation ? 'Navigasyon · Simülasyon' : 'Navigasyon',
             onBack: _confirmEnd,
             fill: _simulator == null,
+            pinned: large ? help : null,
             children: _simulator == null
                 ? children
                 : [
@@ -536,38 +534,47 @@ class _RepeatButton extends StatelessWidget {
           child: InkWell(
             onTap: onPressed,
             child: Padding(
-              padding: const EdgeInsets.all(AppSpace.s3),
+              padding: EdgeInsets.all(
+                isLargeText(context) ? AppSpace.s2 : AppSpace.s3,
+              ),
               // Düğmenin adı üstte (uzun talimatta ekranın dışında kalmasın),
               // talimat altında büyük yazıyla.
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.replay, size: 36, color: design.onHero),
-                      const SizedBox(width: AppSpace.s1),
-                      Flexible(
-                        child: Text(
-                          'Tekrar Dinle',
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            color: design.onHero,
-                            fontWeight: FontWeight.w800,
+              child: clampLargeText(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.replay, size: 36, color: design.onHero),
+                        const SizedBox(width: AppSpace.s1),
+                        Flexible(
+                          child: Text(
+                            'Tekrar Dinle',
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              color: design.onHero,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpace.s2),
-                  Text(
-                    instruction,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      color: design.onHero,
-                      fontWeight: FontWeight.w800,
+                      ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: AppSpace.s2),
+                    // Uzun sözcükler ("noktasından") dar ekranda bölünmesin:
+                    // talimat başlıktan biraz daha az büyür.
+                    MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.4,
+                      child: Text(
+                        instruction,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          color: design.onHero,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -696,7 +703,7 @@ class _LocationProblemView extends StatelessWidget {
         Text(
           'Aktif navigasyon konum olmadan çalışamaz. Rotanın adımlarını '
           'listeden takip edebilir ya da Ayarlar\'dan simülasyon modunu '
-          'açarak deneyebilirsiniz.',
+          'açarak deneyebilirsin.',
           style: theme.textTheme.bodyLarge,
         ),
         const SizedBox(height: 16),

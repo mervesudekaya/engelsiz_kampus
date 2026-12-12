@@ -64,9 +64,9 @@ void main() {
       expect(h.engine.nextNodeIndex, 1);
       expect(
         h.spoken.single,
-        startsWith('Ana Giriş noktasından yola çıkın. Güvenlik Kavşağı'),
+        startsWith('Ana Giriş noktasından yola çık. Güvenlik Kavşağı'),
       );
-      expect(h.engine.nextInstruction, 'Güvenlik Kavşağı: düz ilerleyin');
+      expect(h.engine.nextInstruction, 'Güvenlik Kavşağı: düz ilerle');
       expect(h.engine.remainingMeters, 290);
       h.engine.dispose();
     });
@@ -95,7 +95,7 @@ void main() {
       h.send(offsetPoint(n02, 200, 8));
       expect(h.engine.nextNodeIndex, 2);
       expect(h.lastSpoken, startsWith('Güvenlik Kavşağı noktasında'));
-      expect(h.lastSpoken, contains('Bordüre dikkat edin.'));
+      expect(h.lastSpoken, contains('Bordüre dikkat et.'));
       expect(h.vibrator.patterns.last, HapticPattern.general.pattern);
       h.engine.dispose();
     });
@@ -158,7 +158,7 @@ void main() {
         h.send(onRoute);
         expect(h.engine.rerouteCount, 0);
         expect(h.engine.isOffRoute, isFalse);
-        expect(h.spoken.where((s) => s.contains('Rotadan çıktınız')), isEmpty);
+        expect(h.spoken.where((s) => s.contains('Rotadan çıktın')), isEmpty);
         h.engine.dispose();
       });
     });
@@ -173,10 +173,7 @@ void main() {
           expect(h.engine.rerouteCount, 0);
           h.send(offRoute);
           expect(h.engine.rerouteCount, 1);
-          expect(
-            h.spoken,
-            contains('Rotadan çıktınız. Yeni rota hesaplanıyor.'),
-          );
+          expect(h.spoken, contains('Rotadan çıktın. Yeni rota hesaplanıyor.'));
           expect(
             h.vibrator.patterns,
             contains(HapticPattern.deviation.pattern),
@@ -233,7 +230,7 @@ void main() {
         expect(h.engine.reroutePending, isTrue);
         h.send(offRoute);
         expect(h.engine.reroutePending, isFalse);
-        expect(h.lastSpoken, 'Rotaya geri döndünüz.');
+        expect(h.lastSpoken, 'Rotaya geri döndün.');
         async.elapse(const Duration(seconds: 30));
         expect(h.engine.rerouteCount, 1);
         h.engine.dispose();
@@ -251,7 +248,7 @@ void main() {
       async.flushMicrotasks();
       expect(
         h.spoken,
-        contains('Önünüzdeki yol kapatıldı. Yeni rota hesaplanıyor.'),
+        contains('Önündeki yol kapatıldı. Yeni rota hesaplanıyor.'),
       );
       expect(h.engine.rerouteCount, 1);
       expect(h.engine.route!.edges.map((e) => e.id), isNot(contains('e05')));
@@ -267,7 +264,7 @@ void main() {
       h.engine.closeEdge('e07');
       async.flushMicrotasks();
       expect(h.engine.status, GuidanceStatus.noRoute);
-      expect(h.lastSpoken, contains('yardım isteyin'));
+      expect(h.lastSpoken, contains('yardım iste'));
       h.engine.dispose();
     });
   });
@@ -307,7 +304,7 @@ void main() {
           async.flushMicrotasks();
         }
         expect(h.engine.status, GuidanceStatus.arrived);
-        expect(h.lastSpoken, startsWith('Hedefe yaklaştınız: Mühendislik'));
+        expect(h.lastSpoken, startsWith('Hedefe yaklaştın: Mühendislik'));
         expect(h.vibrator.patterns.last, HapticPattern.arrival.pattern);
         // Her ara düğüm için bir talimat verildi.
         for (final name in [
@@ -353,7 +350,7 @@ void main() {
           async.flushMicrotasks();
         }
         expect(h.engine.rerouteCount, greaterThanOrEqualTo(1));
-        expect(h.spoken, contains('Rotadan çıktınız. Yeni rota hesaplanıyor.'));
+        expect(h.spoken, contains('Rotadan çıktın. Yeni rota hesaplanıyor.'));
         expect(h.engine.status, GuidanceStatus.arrived);
         h.engine.dispose();
         sim.dispose();

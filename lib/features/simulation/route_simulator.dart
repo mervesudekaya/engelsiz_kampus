@@ -137,7 +137,7 @@ class RouteSimulator extends ChangeNotifier {
     final route = engine.route;
     final index = engine.nextNodeIndex;
     if (route == null || index >= route.edges.length) {
-      _lastAction = 'Önünüzde kapatılacak yol yok.';
+      _lastAction = 'Önünde kapatılacak yol yok.';
       notifyListeners();
       return null;
     }

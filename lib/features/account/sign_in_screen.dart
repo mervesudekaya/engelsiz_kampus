@@ -100,7 +100,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     ? 'Oturum açık değil.'
                     : user.isAnonymous
                     ? 'Standart kullanıcı olarak (üyeliksiz) '
-                          'kullanıyorsunuz.'
+                          'kullanıyorsun.'
                     : 'Giriş yapıldı: ${user.email ?? user.displayName ?? ''} '
                           '(${user.role.label}).',
                 style: theme.textTheme.titleMedium,
@@ -120,7 +120,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 icon: Icons.science_outlined,
                 text:
                     'Firebase yapılandırılmadığı için gerçek hesap yok. Ekranları '
-                    'denemek için demo kişisiyle devam edebilirsiniz.',
+                    'denemek için demo kişisiyle devam edebilirsin.',
               ),
               const SizedBox(height: 16),
               FilledButton(
@@ -140,7 +140,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 icon: Icons.science_outlined,
                 text:
                     'Demo modunda hesap yok. Ekranları denemek için bir rol '
-                    'seçin; her rol ayrı bir demo kişisidir.',
+                    'seç; her rol ayrı bir demo kişisidir.',
               ),
               RadioGroup<UserRole>(
                 groupValue: user?.role,

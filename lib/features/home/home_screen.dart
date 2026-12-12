@@ -48,7 +48,7 @@ class HomeScreen extends ConsumerWidget {
                 icon: Icons.cloud_off,
                 text:
                     '$queuedReports engel bildirimi henüz GÖNDERİLMEDİ. '
-                    'Bildir sekmesinden yeniden deneyebilirsiniz.',
+                    'Bildir sekmesinden yeniden deneyebilirsin.',
               ),
             ],
             if (recentNodes.isNotEmpty) ...[
@@ -60,8 +60,7 @@ class HomeScreen extends ConsumerWidget {
                   icon: Icons.history,
                   title: node.name,
                   semanticsLabel:
-                      'Son hedef: ${node.name}. Bu hedefe rota oluşturmak '
-                      'için dokunun.',
+                      'Son hedef: ${node.name}. Bu hedefe rota oluştur.',
                   onTap: () => context.push(AppRoutes.pickStartFor(node.id)),
                 ),
                 const SizedBox(height: AppSpace.s1),
@@ -224,7 +223,7 @@ class _WhereAmICard extends ConsumerWidget {
           HeroButton(
             label: 'Sesli Dinle',
             icon: Icons.volume_up,
-            semanticsLabel: 'Sesli dinle. Konumunuzu yeniden alıp sesli okur.',
+            semanticsLabel: 'Sesli dinle. Konumunu yeniden alıp sesli okur.',
             onPressed: () => _listen(ref),
           ),
           const SizedBox(height: AppSpace.s1),
@@ -263,7 +262,7 @@ class _SearchField extends StatelessWidget {
     final radius = BorderRadius.circular(AppRadius.control);
     return Semantics(
       button: true,
-      label: 'Nereye gitmek istiyorsunuz? Hedef seçmek için dokunun.',
+      label: 'Nereye gitmek istiyorsun? Hedef seç.',
       excludeSemantics: true,
       onTap: onTap,
       child: DecoratedBox(
@@ -292,7 +291,7 @@ class _SearchField extends StatelessWidget {
                     const SizedBox(width: AppSpace.s2),
                     Expanded(
                       child: Text(
-                        'Nereye gitmek istiyorsunuz?',
+                        'Nereye gitmek istiyorsun?',
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),

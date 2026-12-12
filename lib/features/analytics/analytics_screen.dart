@@ -159,7 +159,7 @@ class _CoefficientEditor extends ConsumerWidget {
           kind: StatusKind.info,
           text:
               'Her ceza, o engelden kaçınmak için kaç metre fazladan '
-              'yürümeyi kabul ettiğinizi söyler. Elle değiştirince profil '
+              'yürümeyi kabul ettiğini söyler. Elle değiştirince profil '
               '"Özel" olur.',
         ),
         for (final c in Coefficient.values)
@@ -312,7 +312,7 @@ class _PairEditorState extends ConsumerState<_PairEditor> {
           onPressed: () {
             final start = _start, target = _target;
             if (start == null || target == null) {
-              _show('Önce başlangıç ve hedef seçin.', warning: true);
+              _show('Önce başlangıç ve hedef seç.', warning: true);
               return;
             }
             final error = controller.addPair(start, target);
@@ -329,7 +329,7 @@ class _PairEditorState extends ConsumerState<_PairEditor> {
           onPressed: () {
             final start = _start;
             if (start == null) {
-              _show('Önce bir başlangıç seçin.', warning: true);
+              _show('Önce bir başlangıç seç.', warning: true);
               return;
             }
             final added = controller.addAllFrom(start);
@@ -493,7 +493,7 @@ class _ResultTable extends StatelessWidget {
     if (analysis.results.isEmpty) {
       return const StatusLine(
         kind: StatusKind.info,
-        text: 'Henüz çift yok. Yukarıdan başlangıç ve hedef ekleyin.',
+        text: 'Henüz çift yok. Yukarıdan başlangıç ve hedef ekle.',
       );
     }
     final spoken = [
@@ -573,7 +573,7 @@ class _BreakdownSection extends ConsumerWidget {
     if (analysis.results.isEmpty) {
       return const StatusLine(
         kind: StatusKind.info,
-        text: 'Döküm için önce bir çift ekleyin.',
+        text: 'Döküm için önce bir çift ekle.',
       );
     }
     final index = state.breakdownPair.clamp(0, analysis.results.length - 1);

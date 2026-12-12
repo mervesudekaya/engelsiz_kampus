@@ -23,7 +23,7 @@ class RouteCostSettings {
   /// Hafif eğimli yol parçası başına. Varsayılan 0.
   final double mildSlopePenalty;
 
-  /// "Merdivenden kesinlikle kaçın": true ise merdivenli kenarlar
+  /// "Merdivenleri asla kullanma": true ise merdivenli kenarlar
   /// aramadan tamamen çıkarılır (ceza değil, yasak).
   final bool avoidStairs;
 

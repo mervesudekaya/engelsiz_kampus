@@ -22,6 +22,10 @@ class EngelsizKampusApp extends ConsumerWidget {
       title: 'Engelsiz Kampüs',
       debugShowCheckedModeBanner: false,
       routerConfig: router,
+      // Sistem etiketleri (ör. "Dismiss" yerine "Kapat") Türkçe olsun.
+      locale: const Locale('tr', 'TR'),
+      supportedLocales: const [Locale('tr', 'TR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       // Telefon karanlık modda olsa da uygulama açık zeminle açılır.
       themeMode: ThemeMode.light,
       theme: settings.highContrast

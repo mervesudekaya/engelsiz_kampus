@@ -18,12 +18,12 @@ import '../settings/settings_screen.dart';
 
 /// Kart açıklaması: müsait gönüllü varken.
 const helpCardDescription =
-    'Doğrulanmış kampüs gönüllülerinden güvenli destek alın';
+    'Doğrulanmış kampüs gönüllülerinden güvenli destek al';
 
 /// Kart açıklaması: müsait gönüllü yokken. "Yardım yolda" gibi yanlış bir
 /// şey söylenmez.
 const helpCardNoVolunteer =
-    'Şu an müsait gönüllü yok. Talebiniz bir gönüllü müsait olunca '
+    'Şu an müsait gönüllü yok. Talebin bir gönüllü müsait olunca '
     'iletilecek.';
 
 /// Yardım sekmesi: müsait gönüllü sayısı, büyük "Gönüllüden Yardım İste"
@@ -63,9 +63,7 @@ class VolunteerSupportScreen extends ConsumerWidget {
                   const StatusBadge(
                     icon: Icons.science_outlined,
                     text: 'Demo',
-                    semanticsLabel:
-                        'Demo modu: talepler yalnızca bu telefonda kalır, '
-                        'kimseye gönderilmez',
+                    semanticsLabel: 'Demo modu',
                   ),
               ],
             ),
@@ -209,7 +207,7 @@ class _RequestTrackingCard extends ConsumerWidget {
             Semantics(
               header: true,
               child: Text(
-                'Yardım talebiniz',
+                'Yardım talebin',
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -225,7 +223,7 @@ class _RequestTrackingCard extends ConsumerWidget {
                   HelpStatus.expired => StatusKind.warning,
                   _ => StatusKind.info,
                 },
-                text: helpStatusMessage(status),
+                text: helpStatusMessage(status, demo: demo),
                 style: theme.textTheme.titleMedium,
               ),
             ),
@@ -238,8 +236,10 @@ class _RequestTrackingCard extends ConsumerWidget {
               kind: matched ? StatusKind.good : StatusKind.info,
               icon: matched ? Icons.how_to_reg : Icons.person_search,
               text: matched
-                  ? 'Eşleşen gönüllü: ${request.volunteerName ?? 'bir gönüllü'}'
-                        '${request.etaMinutes == null ? '' : ', yaklaşık ${request.etaMinutes} dakikada yanınızda'}.'
+                  ? demo
+                        ? 'Eşleşen gönüllü: simüle edildi (demo).'
+                        : 'Eşleşen gönüllü: ${request.volunteerName ?? 'bir gönüllü'}'
+                              '${request.etaMinutes == null ? '' : ', yaklaşık ${request.etaMinutes} dakikada yanında'}.'
                   : 'Eşleşen gönüllü: henüz yok.',
             ),
             if (session.sharingLocation)
@@ -247,7 +247,7 @@ class _RequestTrackingCard extends ConsumerWidget {
                 kind: StatusKind.info,
                 icon: Icons.share_location,
                 text:
-                    'Konumunuz şu an yalnızca kabul eden gönüllüyle '
+                    'Konumun şu an yalnızca kabul eden gönüllüyle '
                     'paylaşılıyor.',
               ),
             if (session.note != null)
@@ -335,9 +335,7 @@ class _PrivacyNote extends StatelessWidget {
     return Semantics(
       container: true,
       button: true,
-      label:
-          'Konumunuz yalnızca onayınızla paylaşılır. Ayrıntılar için '
-          'dokunun.',
+      label: 'Konumun yalnızca onayınla paylaşılır. Ayrıntıları göster.',
       onTap: () => _show(context),
       excludeSemantics: true,
       child: Material(
@@ -359,7 +357,7 @@ class _PrivacyNote extends StatelessWidget {
                   const SizedBox(width: AppSpace.s1 + 4),
                   Expanded(
                     child: Text(
-                      'Konumunuz yalnızca onayınızla paylaşılır',
+                      'Konumun yalnızca onayınla paylaşılır',
                       style: theme.textTheme.bodyLarge?.copyWith(
                         color: scheme.onSurface,
                       ),

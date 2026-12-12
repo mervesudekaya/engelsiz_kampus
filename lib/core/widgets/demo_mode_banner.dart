@@ -5,9 +5,9 @@ import 'package:material_ui/material_ui.dart';
 class DemoModeBanner extends StatelessWidget {
   const DemoModeBanner({super.key});
 
-  static const semanticsText =
-      'Demo Modu. Uygulama uydurma kampüs verisiyle çalışıyor, '
-      'gerçek yönlendirme için kullanmayın.';
+  /// Kısa tutulur: şerit her ekranda durur, ekran okuyucu her seferinde
+  /// uzun bir uyarı okumasın.
+  static const semanticsText = 'Demo modu';
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +42,7 @@ class DemoModeBanner extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Demo Modu · Uydurma kampüs verisi',
+                      'Demo modu · Gerçek veri değil',
                       style: Theme.of(context).textTheme.labelLarge?.copyWith(
                         color: scheme.onInverseSurface,
                         fontWeight: FontWeight.w700,

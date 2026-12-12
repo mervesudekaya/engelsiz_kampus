@@ -37,9 +37,9 @@ void main() {
     test('büyük/küçük harf ve boşluk farkı aynı cümle sayılır', () async {
       final engine = FakeSpeechEngine();
       final tts = TtsService(engine, now: clock);
-      tts.speak('Bordüre dikkat edin.');
+      tts.speak('Bordüre dikkat et.');
       await pumpEventQueue();
-      expect(tts.speak('  bordüre   dikkat edin. '), isFalse);
+      expect(tts.speak('  bordüre   dikkat et. '), isFalse);
     });
 
     test('kuyrukta bekleyen cümle ikinci kez eklenmez', () async {
@@ -78,13 +78,13 @@ void main() {
       final tts = TtsService(engine, now: clock);
       expect(tts.repeatLast(), isFalse);
 
-      tts.speak('Meydan noktasında sağa dönün.', priority: SpeechPriority.turn);
+      tts.speak('Meydan noktasında sağa dön.', priority: SpeechPriority.turn);
       await pumpEventQueue();
       expect(tts.repeatLast(), isTrue);
       await pumpEventQueue();
       expect(engine.spoken, [
-        'Meydan noktasında sağa dönün.',
-        'Meydan noktasında sağa dönün.',
+        'Meydan noktasında sağa dön.',
+        'Meydan noktasında sağa dön.',
       ]);
     });
 
@@ -135,10 +135,10 @@ void main() {
       final tts = TtsService(engine, now: clock);
       tts.speak('Uzun bir bilgi cümlesi.', priority: SpeechPriority.info);
       await pumpEventQueue();
-      tts.speak('Rotadan çıktınız.', priority: SpeechPriority.deviation);
+      tts.speak('Rotadan çıktın.', priority: SpeechPriority.deviation);
       await pumpEventQueue();
       expect(engine.stopCount, 1);
-      expect(engine.spoken.last, 'Rotadan çıktınız.');
+      expect(engine.spoken.last, 'Rotadan çıktın.');
     });
 
     test('eşit veya düşük öncelik okunanı kesmez', () async {

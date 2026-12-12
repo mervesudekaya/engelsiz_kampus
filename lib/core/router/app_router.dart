@@ -266,7 +266,7 @@ class _MissingSelectionScreen extends StatelessWidget {
             kind: StatusKind.warning,
             text:
                 'Bu sayfa için gerekli seçim eksik. Ana sayfaya dönüp '
-                'yeniden başlayın.',
+                'yeniden başla.',
           ),
           const SizedBox(height: 16),
           FilledButton(

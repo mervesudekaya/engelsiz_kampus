@@ -33,7 +33,7 @@ void main() {
       }
       expect(find.byType(Switch), findsNothing);
       // Ana sayfa henüz açılmadı.
-      expect(find.text('Nereye gitmek istiyorsunuz?'), findsNothing);
+      expect(find.text('Nereye gitmek istiyorsun?'), findsNothing);
     });
 
     testWidgets('Hemen Başla ana sayfaya geçer ve bir daha gösterilmez', (
@@ -61,7 +61,7 @@ void main() {
       expect(find.text('Gönüllü Girişi'), findsOneWidget); // başlık
       await tester.tap(find.text('Demo: Gönüllü olarak devam et'));
       await tester.pumpAndSettle();
-      expect(find.text('Nereye gitmek istiyorsunuz?'), findsOneWidget);
+      expect(find.text('Nereye gitmek istiyorsun?'), findsOneWidget);
       await tapTab(tester, 'Profil');
       expect(find.text('Gönüllü'), findsOneWidget); // rol
       expect(find.text('Gönüllü paneli'), findsOneWidget);
@@ -76,7 +76,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Demo: Yönetici olarak devam et'));
       await tester.pumpAndSettle();
-      expect(find.text('Nereye gitmek istiyorsunuz?'), findsOneWidget);
+      expect(find.text('Nereye gitmek istiyorsun?'), findsOneWidget);
       await tapTab(tester, 'Profil');
       expect(find.text('Yönetici paneli'), findsOneWidget);
     });
@@ -87,7 +87,7 @@ void main() {
       await pumpApp(tester, prefs: firstLaunch);
       await tester.tap(find.text('Yönetici Girişi'));
       await tester.pumpAndSettle();
-      await tester.pageBack();
+      await pageBackTr(tester);
       await tester.pumpAndSettle();
       expect(find.text('Hemen Başla'), findsOneWidget);
     });

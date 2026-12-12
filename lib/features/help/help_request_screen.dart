@@ -14,8 +14,8 @@ import '../../core/widgets/simple_page.dart';
 
 /// 2. adımdaki onay sorusu.
 const helpConsentQuestion =
-    'Konumunuz yalnızca size yardım edecek gönüllüyle paylaşılacak. '
-    'Onaylıyor musunuz?';
+    'Konumun yalnızca sana yardım edecek gönüllüyle paylaşılacak. '
+    'Onaylıyor musun?';
 
 IconData helpTypeIcon(HelpType type) => switch (type) {
   HelpType.lost => Icons.explore_off,
@@ -77,7 +77,7 @@ class _HelpRequestScreenState extends ConsumerState<HelpRequestScreen> {
   }
 
   Widget _typeStep() => SimplePage(
-    title: 'Ne tür yardım istiyorsunuz?',
+    title: 'Ne tür yardım istiyorsun?',
     children: [
       Expanded(
         child: BigButtonColumn(
@@ -108,7 +108,7 @@ class _HelpRequestScreenState extends ConsumerState<HelpRequestScreen> {
         subtitle: Text(
           [
             'Yardım türü: ${type.label}.',
-            if (demo) 'Demo modu: talep bu telefonda kalır, kimseye gitmez.',
+            if (demo) 'Demo: talep simüle edilir, kimseye gitmez.',
             ?_error,
           ].join(' '),
           style: Theme.of(context).textTheme.titleMedium,
@@ -203,7 +203,7 @@ class _StatusStep extends ConsumerWidget {
     ];
 
     return SimplePage(
-      title: helpStatusSentence(request),
+      title: helpStatusSentence(request, demo: demo),
       onBack: onLeave,
       subtitle: Text(
         ['Yardım türü: ${request.type.label}.', ?note].join(' '),

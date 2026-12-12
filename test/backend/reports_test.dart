@@ -107,7 +107,7 @@ void main() {
       );
     });
 
-    test('yönetici onaylayınca kenar kapalı sayılır ve rota değişir', () async {
+    test('yönetici onaylaca kenar kapalı sayılır ve rota değişir', () async {
       final c = await container();
       final repo = c.read(reportRepositoryProvider);
       await c.read(reportOutboxProvider.notifier).submit(report('r1'));

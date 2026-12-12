@@ -159,3 +159,8 @@ Future<void> goHome(WidgetTester tester) async {
   container.read(appRouterProvider).go('/');
   await tester.pumpAndSettle();
 }
+
+/// AppBar'daki geri düğmesine dokunur. (`tester.pageBack()` İngilizce
+/// "Back" ipucunu arar; uygulama Türkçe olduğu için ipucu "Geri".)
+Future<void> pageBackTr(WidgetTester tester) =>
+    tester.tap(find.byType(BackButton).first);

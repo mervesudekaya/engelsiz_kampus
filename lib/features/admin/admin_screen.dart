@@ -61,7 +61,7 @@ class _NotAllowed extends StatelessWidget {
           icon: Icons.lock_outline,
           text:
               'Bu ekran yalnızca yöneticiler içindir. Yönetici hesabıyla '
-              'giriş yapın.',
+              'giriş yap.',
         ),
         const SizedBox(height: 16),
         FilledButton(
@@ -95,7 +95,7 @@ class _AdminBody extends ConsumerWidget {
             kind: StatusKind.info,
             icon: Icons.science_outlined,
             text:
-                'Demo modu: yalnızca bu telefondaki demo bildirimleri '
+                'Demo: yalnızca bu telefondaki demo bildirimleri '
                 'görünür.',
           ),
         const SectionHeader('Bekleyen bildirimler'),

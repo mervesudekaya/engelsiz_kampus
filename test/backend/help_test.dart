@@ -71,7 +71,7 @@ void main() {
     expect(helpStatusMessage(HelpStatus.open), contains('henüz kabul eden'));
     expect(
       helpConsentText,
-      'Talebiniz kabul edilirse konumunuz yalnızca eşleştiğiniz gönüllüyle, '
+      'Talebin kabul edilirse konumun yalnızca eşleştiğin gönüllüyle, '
       'yardım süresince paylaşılır.',
     );
   });
@@ -85,20 +85,20 @@ void main() {
         helpStatusSentence(
           accepted.copyWith(volunteerName: 'Ayşe', etaMinutes: 3),
         ),
-        'Ayşe yardım talebinizi kabul etti, yaklaşık 3 dakikada yanınızda. '
-        'Konumunuz yalnızca bu gönüllüyle paylaşılıyor.',
+        'Ayşe yardım talebini kabul etti, yaklaşık 3 dakikada yanında. '
+        'Konumun yalnızca bu gönüllüyle paylaşılıyor.',
       );
     });
 
     test('ad ya da süre bilinmiyorsa uydurulmaz', () {
       expect(
         helpStatusSentence(accepted),
-        'Bir gönüllü yardım talebinizi kabul etti. Konumunuz yalnızca bu '
+        'Bir gönüllü yardım talebini kabul etti. Konumun yalnızca bu '
         'gönüllüyle paylaşılıyor.',
       );
       expect(
         helpStatusSentence(accepted.copyWith(volunteerName: 'Ayşe')),
-        startsWith('Ayşe yardım talebinizi kabul etti.'),
+        startsWith('Ayşe yardım talebini kabul etti.'),
       );
     });
 
@@ -263,7 +263,10 @@ void main() {
         reason: 'Kabul edilmeden kesin konum yazılmaz',
       );
       await pumpEventQueue();
-      expect(speech.spoken.last, helpStatusMessage(HelpStatus.open));
+      expect(
+        speech.spoken.last,
+        helpStatusMessage(HelpStatus.open, demo: true),
+      );
 
       await c.read(helpServiceProvider).accept(id, 'demo-gonullu');
       await pumpEventQueue();
@@ -272,9 +275,10 @@ void main() {
       final shared = local.helpLocations[id]!;
       expect(shared.volunteerUid, 'demo-gonullu');
       expect(shared.latitude, square.latitude);
+      // Demo modu: gerçek kabul izlenimi verilmez.
       expect(
         speech.spoken.last,
-        startsWith('Bir gönüllü yardım talebinizi kabul etti.'),
+        helpStatusMessage(HelpStatus.accepted, demo: true),
       );
 
       await session.complete();
@@ -294,7 +298,10 @@ void main() {
       await session.cancel();
       await pumpEventQueue();
       expect(c.read(localBackendProvider).helpLocations[id], isNull);
-      expect(speech.spoken.last, helpStatusMessage(HelpStatus.cancelled));
+      expect(
+        speech.spoken.last,
+        helpStatusMessage(HelpStatus.cancelled, demo: true),
+      );
     });
 
     test('gönüllü bulunamazsa süresi dolar; "yolda" denmez', () async {
@@ -306,7 +313,10 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 120));
       await pumpEventQueue();
       expect(c.read(helpSessionProvider).request!.status, HelpStatus.expired);
-      expect(speech.spoken.last, helpStatusMessage(HelpStatus.expired));
+      expect(
+        speech.spoken.last,
+        helpStatusMessage(HelpStatus.expired, demo: true),
+      );
       expect(speech.spoken.join(' ').toLowerCase(), isNot(contains('yolda')));
     });
   });

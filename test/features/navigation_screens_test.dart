@@ -29,11 +29,11 @@ void main() {
 
       expect(find.text('Navigasyon · Simülasyon'), findsOneWidget);
       expect(
-        find.textContaining('Ana Giriş noktasından yola çıkın'),
+        find.textContaining('Ana Giriş noktasından yola çık'),
         findsOneWidget,
       );
       expect(
-        find.text('Sıradaki: Güvenlik Kavşağı: düz ilerleyin'),
+        find.text('Sıradaki: Güvenlik Kavşağı: düz ilerle'),
         findsOneWidget,
       );
       expect(find.text('Kalan mesafe: 290 metre'), findsOneWidget);
@@ -62,7 +62,7 @@ void main() {
       await tester.tap(find.text('Sonraki düğüme atla'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Güvenlik Kavşağı noktasında düz ilerleyin'),
+        find.textContaining('Güvenlik Kavşağı noktasında düz ilerle'),
         findsOneWidget,
       );
       expect(find.text('GPS doğruluğu: ±5 metre (iyi)'), findsOneWidget);
@@ -133,7 +133,7 @@ void main() {
       await tester.tap(find.text('Evet, bitir'));
       await tester.pumpAndSettle();
       expect(find.text('Navigasyon · Simülasyon'), findsNothing);
-      expect(find.text('Nereye gitmek istiyorsunuz?'), findsOneWidget);
+      expect(find.text('Nereye gitmek istiyorsun?'), findsOneWidget);
     });
 
     testWidgets('Neredeyim? butonu en yakın noktayı gösterir ve okur', (
@@ -229,7 +229,7 @@ void main() {
       await tester.tap(find.text('Konumumu başlangıç yap'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Konumunuz kesin belirlenemiyor'),
+        find.textContaining('Konumun kesin belirlenemiyor'),
         findsOneWidget,
       );
       expect(find.text('Nereden: Ana Giriş'), findsNothing);
@@ -266,7 +266,7 @@ void main() {
       await pumpApp(tester, role: UserRole.volunteer, location: location);
       await goTo(tester, AppRoutes.whereAmI);
       expect(
-        find.textContaining('Konumunuz kesin belirlenemiyor'),
+        find.textContaining('Konumun kesin belirlenemiyor'),
         findsOneWidget,
       );
     });

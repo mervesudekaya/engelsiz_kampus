@@ -59,8 +59,8 @@ WhereAmIAnswer describeWhereAmI(
   if (fix == null) {
     return const WhereAmIAnswer(
       text:
-          'Konumunuz alınamadı. GPS sinyali olmayabilir. Bulunduğunuz '
-          'yeri çevrenizdekilere veya kampüs görevlilerine sorabilirsiniz.',
+          'Konumun alınamadı. GPS sinyali olmayabilir. Bulunduğun '
+          'yeri çevrendekilere veya kampüs görevlilerine sorabilirsin.',
     );
   }
   final nearest = nearestNode(graph, fix.point);
@@ -78,11 +78,11 @@ WhereAmIAnswer describeWhereAmI(
   final String first;
   if (!reliable) {
     first =
-        'Konumunuz kesin belirlenemiyor, en yakın kayıtlı nokta '
+        'Konumun kesin belirlenemiyor, en yakın kayıtlı nokta '
         '${node.name} olabilir, $distanceText uzaklıkta.';
   } else if (distance > farAwayMeters) {
     first =
-        'Kayıtlı kampüs noktalarından uzaktasınız. En yakın kayıtlı '
+        'Kayıtlı kampüs noktalarından uzaktasın. En yakın kayıtlı '
         'nokta ${node.name}, $distanceText uzaklıkta.';
   } else {
     final heading = fix.heading;
@@ -112,7 +112,7 @@ WhereAmIAnswer describeWhereAmI(
   if (fix == null) {
     return (
       nodeId: null,
-      message: 'Konumunuz alınamadı. Başlangıç noktasını listeden seçin.',
+      message: 'Konumun alınamadı. Başlangıç noktasını listeden seç.',
     );
   }
   if (!answer.reliable) {
@@ -120,7 +120,7 @@ WhereAmIAnswer describeWhereAmI(
       nodeId: null,
       message:
           '${answer.text} Konum kesin olmadığı için başlangıç noktasını '
-          'listeden seçin.',
+          'listeden seç.',
     );
   }
   final distance = answer.distanceMeters ?? double.infinity;
@@ -128,8 +128,8 @@ WhereAmIAnswer describeWhereAmI(
     return (
       nodeId: null,
       message:
-          '${answer.text} Kayıtlı bir noktaya yeterince yakın değilsiniz; '
-          'başlangıç noktasını listeden seçin.',
+          '${answer.text} Kayıtlı bir noktaya yeterince yakın değilsin; '
+          'başlangıç noktasını listeden seç.',
     );
   }
   return (nodeId: answer.nearestNode!.id, message: answer.text);

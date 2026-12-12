@@ -86,7 +86,7 @@ void main() {
         );
       }
       await tapTab(tester, 'Ana Sayfa');
-      expect(find.text('Nereye gitmek istiyorsunuz?'), findsOneWidget);
+      expect(find.text('Nereye gitmek istiyorsun?'), findsOneWidget);
     });
 
     testWidgets('ekran okuyucu sekmeyi sırası ve seçili durumuyla okur', (
@@ -241,7 +241,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(speech.rate, SpeechRate.fast.engineRate);
       expect(speech.spoken.last, contains('Sesli yönlendirme örneği'));
-      await tester.pageBack();
+      await pageBackTr(tester);
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Titreşim'));
@@ -262,12 +262,12 @@ void main() {
             .onPressed,
         isNull,
       );
-      await tester.pageBack();
+      await pageBackTr(tester);
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Rota Tercihleri'));
       await tester.pumpAndSettle();
-      expect(find.text('Merdivenden kesinlikle kaçın'), findsOneWidget);
+      expect(find.text('Merdivenleri asla kullanma'), findsOneWidget);
       // Bölüm sayfası yalnızca o bölümü gösterir.
       expect(find.text('Yüksek kontrast'), findsNothing);
     });
@@ -280,7 +280,7 @@ void main() {
       await tapTab(tester, 'Harita');
       expect(
         find.bySemanticsLabel(
-          'Kampüs haritası. Henüz rota seçilmedi. Konumunuz alınamadı.',
+          'Kampüs haritası. Henüz rota seçilmedi. Konumun alınamadı.',
         ),
         findsOneWidget,
       );
@@ -330,7 +330,7 @@ void main() {
       expect(
         find.bySemanticsLabel(
           'Kampüs haritası. Hedef: Mühendislik Fakültesi Girişi. $meters '
-          'metrelik erişilebilir rota gösteriliyor. Konumunuz mavi noktayla '
+          'metrelik erişilebilir rota gösteriliyor. Konumun mavi noktayla '
           'gösteriliyor.',
         ),
         findsOneWidget,
@@ -423,27 +423,36 @@ void main() {
       await tester.tap(find.text('Evet, yardım iste'));
       await tester.pumpAndSettle();
       // 3. adım: durum ekranı; Geri ile sekmeye dönülür.
-      expect(find.text(helpStatusMessage(HelpStatus.open)), findsOneWidget);
+      expect(
+        find.text(helpStatusMessage(HelpStatus.open, demo: true)),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Geri'));
       await tester.pumpAndSettle();
 
       // Yardım sekmesinde büyük kart yerine takip kartı.
       expect(find.byType(AppBottomNav), findsOneWidget);
-      expect(find.text('Yardım talebiniz'), findsOneWidget);
+      expect(find.text('Yardım talebin'), findsOneWidget);
       expect(find.text('Gönüllüden\nYardım İste'), findsNothing);
-      expect(find.text(helpStatusMessage(HelpStatus.open)), findsOneWidget);
+      expect(
+        find.text(helpStatusMessage(HelpStatus.open, demo: true)),
+        findsOneWidget,
+      );
       expect(find.text('Eşleşen gönüllü: henüz yok.'), findsOneWidget);
       expect(local.helpLocations.values, isEmpty);
 
       // Demo: bir gönüllü kabul eder.
       await tester.tap(find.text('Demo: bir gönüllü kabul etsin'));
       await tester.pumpAndSettle();
-      expect(find.text('Eşleşen gönüllü: Demo gönüllü.'), findsOneWidget);
+      expect(
+        find.text('Eşleşen gönüllü: simüle edildi (demo).'),
+        findsOneWidget,
+      );
 
       await tester.tap(find.text('İptal Et'));
       await tester.pumpAndSettle();
       expect(
-        find.text(helpStatusMessage(HelpStatus.cancelled)),
+        find.text(helpStatusMessage(HelpStatus.cancelled, demo: true)),
         findsOneWidget,
       );
       expect(local.helpLocations.values, isEmpty);
@@ -456,7 +465,7 @@ void main() {
     testWidgets('gizlilik notu dokununca açıklama açılır', (tester) async {
       await pumpApp(tester, role: UserRole.volunteer, size: tall);
       await tapTab(tester, 'Yardım');
-      await tester.tap(find.text('Konumunuz yalnızca onayınızla paylaşılır'));
+      await tester.tap(find.text('Konumun yalnızca onayınla paylaşılır'));
       await tester.pumpAndSettle();
       expect(find.text('Konum gizliliği'), findsOneWidget);
       await tester.tap(find.text('Tamam'));

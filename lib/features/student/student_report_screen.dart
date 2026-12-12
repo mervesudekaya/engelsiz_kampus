@@ -86,7 +86,13 @@ class _StudentReportScreenState extends ConsumerState<StudentReportScreen> {
         .submit(report);
     if (!mounted) return;
     final sent = outcome == SubmitOutcome.sent;
-    final message = sent ? reportReceivedMessage : reportQueuedMessage;
+    // Kuyruğa alındıysa (internet yok) bu her zaman açıkça söylenir; demo
+    // modunda gönderim yalnızca simüle edilir.
+    final message = !sent
+        ? reportQueuedMessage
+        : ref.read(backendModeProvider).isDemo
+        ? reportDemoMessage
+        : reportReceivedMessage;
     ref.read(announcerProvider).say(message);
     ref
         .read(hapticServiceProvider)
@@ -127,7 +133,7 @@ class _StudentReportScreenState extends ConsumerState<StudentReportScreen> {
   }
 
   Widget _categoryPage() => SimplePage(
-    title: 'Hangi engelle karşılaştınız?',
+    title: 'Hangi engelle karşılaştın?',
     onBack: _back,
     children: [
       BigButtonColumn(
@@ -151,8 +157,8 @@ class _StudentReportScreenState extends ConsumerState<StudentReportScreen> {
     final place = _place;
     final description = _description.text.trim();
     final question = place == null || place.fix != null
-        ? 'Engel bulunduğunuz konuma bildirilecek. Gönderilsin mi?'
-        : 'Konumunuz alınamadı; engel konumsuz bildirilecek. Gönderilsin mi?';
+        ? 'Engel bulunduğun konuma bildirilecek. Gönderilsin mi?'
+        : 'Konumun alınamadı; engel konumsuz bildirilecek. Gönderilsin mi?';
     return SimplePage(
       title: question,
       onBack: _back,
@@ -160,8 +166,8 @@ class _StudentReportScreenState extends ConsumerState<StudentReportScreen> {
         [
           'Engel: ${studentCategoryLabel(_category!)}.',
           if (description.isNotEmpty) 'Açıklama: $description.',
-          'Adınız gönderilmez.',
-          if (demo) 'Demo modu: bildirim kimseye gönderilmez.',
+          'Adın gönderilmez.',
+          if (demo) 'Demo: bildirim simüle edilir, kimseye gitmez.',
         ].join(' '),
         style: Theme.of(context).textTheme.titleMedium,
       ),
@@ -183,7 +189,7 @@ class _StudentReportScreenState extends ConsumerState<StudentReportScreen> {
                 icon: Icons.edit_note,
                 semanticsLabel:
                     'Açıklama ekle. İsteğe bağlı; yazmadan da '
-                    'gönderebilirsiniz.',
+                    'gönderebilirsin.',
                 onPressed: _sending
                     ? null
                     : () => setState(() => _step = _Step.describe),
@@ -205,7 +211,7 @@ class _StudentReportScreenState extends ConsumerState<StudentReportScreen> {
   }
 
   Widget _describePage() => SimplePage(
-    title: 'Engeli kısaca anlatın (isteğe bağlı).',
+    title: 'Engeli kısaca anlat (isteğe bağlı).',
     onBack: _back,
     children: [
       TextField(

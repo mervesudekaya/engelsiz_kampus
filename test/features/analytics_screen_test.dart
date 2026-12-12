@@ -139,7 +139,7 @@ void main() {
       await goTo(tester, AppRoutes.analytics);
 
       await tap(tester, find.text('Çifti ekle'));
-      expect(find.text('Önce başlangıç ve hedef seçin.'), findsOneWidget);
+      expect(find.text('Önce başlangıç ve hedef seç.'), findsOneWidget);
 
       await choose(tester, 'Başlangıç', 'Kütüphane Girişi');
       await choose(tester, 'Hedef', 'Kütüphane Girişi');

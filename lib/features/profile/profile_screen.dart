@@ -60,7 +60,7 @@ class ProfileScreen extends ConsumerWidget {
               ActionTile(
                 icon: Icons.volunteer_activism,
                 title: 'Gönüllü paneli',
-                subtitle: 'Müsaitlik durumunuz ve gelen yardım talepleri',
+                subtitle: 'Müsaitlik durumun ve gelen yardım talepleri',
                 onTap: () => context.push(AppRoutes.volunteer),
               ),
               const SizedBox(height: AppSpace.s3),
@@ -115,18 +115,17 @@ class ProfileScreen extends ConsumerWidget {
               ActionTile(
                 icon: Icons.admin_panel_settings_outlined,
                 title: 'Yönetici paneli',
-                subtitle: 'Bekleyen engel bildirimlerini onaylayın',
+                subtitle: 'Bekleyen engel bildirimlerini onayla',
                 onTap: () => context.push(AppRoutes.admin),
               ),
               const SizedBox(height: AppSpace.s1),
               ActionTile(
                 icon: Icons.analytics_outlined,
                 title: 'Rota Analizi',
-                subtitle:
-                    'İki algoritmayı birçok nokta çifti için karşılaştırın',
+                subtitle: 'İki algoritmayı birçok nokta çifti için karşılaştır',
                 semanticsLabel:
                     'Rota analizi. En kısa ve erişilebilir algoritmayı birçok '
-                    'nokta çifti için karşılaştırın.',
+                    'nokta çifti için karşılaştır.',
                 onTap: () => context.push(AppRoutes.analytics),
               ),
             ],
@@ -161,7 +160,7 @@ class _RoleCard extends StatelessWidget {
     final label = profileRoleLabel(role);
     return Semantics(
       container: true,
-      label: 'Rolünüz: $label${demo ? ' (demo)' : ''}',
+      label: 'Rolün: $label${demo ? ' (demo)' : ''}',
       excludeSemantics: true,
       child: Card(
         margin: EdgeInsets.zero,
@@ -188,7 +187,7 @@ class _RoleCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Rolünüz',
+                      'Rolün',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -201,7 +200,7 @@ class _RoleCard extends StatelessWidget {
                     ),
                     if (role == UserRole.user)
                       Text(
-                        'Üye olmadan kullanıyorsunuz.',
+                        'Üye olmadan kullanıyorsun.',
                         style: theme.textTheme.bodyMedium,
                       ),
                     if (demo) ...[

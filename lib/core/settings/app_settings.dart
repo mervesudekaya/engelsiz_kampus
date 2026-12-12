@@ -5,7 +5,7 @@ import '../../guidance/tts_service.dart';
 
 /// Kullanıcı ayarları. shared_preferences ile cihazda saklanır.
 class AppSettings {
-  /// "Merdivenden kesinlikle kaçın": merdivenli yollar rotada hiç kullanılmaz.
+  /// "Merdivenleri asla kullanma": merdivenli yollar rotada hiç kullanılmaz.
   final bool avoidStairs;
 
   /// Sistem yazı boyutunun üzerine uygulanan çarpan (1.0 = sistemdeki gibi).

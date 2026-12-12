@@ -39,7 +39,7 @@ enum CostProfile {
   ),
   custom(
     'Özel',
-    'Katsayıları kendiniz belirleyin. Başlangıç değerleri uygulamanın '
+    'Katsayıları kendin belirle. Başlangıç değerleri uygulamanın '
         'navigasyonda kullandığı varsayılan katsayılardır.',
     RouteCostSettings(),
   );

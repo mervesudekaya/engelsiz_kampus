@@ -18,7 +18,7 @@ const safetyNotice =
     'geçmez; GPS hatalı olabilir.';
 
 /// "Sesi dene" ile okunan örnek cümle.
-const speechSample = 'Sesli yönlendirme örneği: on metre sonra sağa dönün.';
+const speechSample = 'Sesli yönlendirme örneği: on metre sonra sağa dön.';
 
 /// Bir ayar değişince okunan sesli onay ("Titreşim açıldı." gibi).
 void _confirm(WidgetRef ref, String text) =>
@@ -156,7 +156,7 @@ class _RouteSection extends ConsumerWidget {
             await controller.setAvoidStairs(value);
             _confirm(ref, 'Merdivenden kaçınma ${_onOff(value)}.');
           },
-          title: const Text('Merdivenden kesinlikle kaçın'),
+          title: const Text('Merdivenleri asla kullanma'),
           subtitle: Text(
             settings.avoidStairs
                 ? 'Açık: merdivenli yollar rotalarda hiç kullanılmaz. Uygun '
@@ -224,7 +224,7 @@ class _AccessibilitySection extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
           child: Text(
-            'Telefonunuzun yazı boyutu ayarının üzerine uygulanır.',
+            'Telefonunun yazı boyutu ayarının üzerine uygulanır.',
             style: theme.textTheme.bodyMedium,
           ),
         ),
@@ -306,7 +306,7 @@ class _SoundSection extends ConsumerWidget {
               kind: StatusKind.warning,
               text:
                   'Telefonda Türkçe ses paketi bulunamadı. Telefon ayarlarından '
-                  'metin okuma (TTS) için Türkçe sesi indirin.',
+                  'metin okuma (TTS) için Türkçe sesi indir.',
             ),
           ),
         Padding(
@@ -399,21 +399,21 @@ class _PrivacySection extends ConsumerWidget {
             icon: Icons.flag_outlined,
             text:
                 'Engel bildirimi: göndermeden önce hangi bilgilerin gideceği '
-                'gösterilir. Adınız, telefon numaranız veya e-postanız '
+                'gösterilir. Adın, telefon numaran veya e-postan '
                 'gönderilmez.',
           ),
           const StatusLine(
             kind: StatusKind.info,
             icon: Icons.my_location,
             text:
-                'Navigasyon ve "Neredeyim?": konumunuz yalnızca telefonda '
+                'Navigasyon ve "Neredeyim?": konumun yalnızca telefonda '
                 'kullanılır, hiçbir yere gönderilmez.',
           ),
           StatusLine(
             kind: StatusKind.info,
             icon: demo ? Icons.science_outlined : Icons.cloud_outlined,
             text: demo
-                ? 'Demo modu: hiçbir veri telefondan çıkmaz.'
+                ? 'Demo: hiçbir veri telefondan çıkmaz.'
                 : 'Bildirimler ve yardım talepleri kampüs sunucusunda '
                       '(Firebase) tutulur.',
           ),
@@ -426,8 +426,8 @@ class _PrivacySection extends ConsumerWidget {
 /// Yardım talebindeki konum paylaşımının kısa açıklaması (Gizlilik bölümü
 /// ve Gönüllü Desteği sekmesindeki kilit notu).
 const privacyLocationText =
-    'Yardım talebi: gönüllüler yalnızca yaklaşık bölgenizi (yaklaşık 200 '
-    'metre) görür. Kesin konumunuz yalnızca sizin onayınızla ve yalnızca '
+    'Yardım talebi: gönüllüler yalnızca yaklaşık bölgeni (yaklaşık 200 '
+    'metre) görür. Kesin konumun yalnızca senin onayınla ve yalnızca '
     'talebi kabul eden gönüllüyle, yardım süresince paylaşılır. Yardım '
     'bitince ya da iptal edilince paylaşım durur ve konum kaydı silinir.';
 
@@ -448,7 +448,7 @@ class _AccountSection extends ConsumerWidget {
             kind: StatusKind.info,
             icon: demo ? Icons.science_outlined : Icons.cloud_outlined,
             text: demo
-                ? 'Demo modu: Firebase yapılandırılmamış. Engel bildirimi '
+                ? 'Demo: Firebase yapılandırılmamış. Engel bildirimi '
                       've yardım talepleri yalnızca bu telefonda tutulur; '
                       'kimseye gönderilmez.'
                 : 'Firebase bağlı. Engel bildirimleri ve yardım talepleri '

@@ -54,7 +54,7 @@ const banner = DemoModeBanner.semanticsText;
 
 void main() {
   group('Öğrenci ana ekranı', () {
-    testWidgets('yalnızca durum satırı, dört büyük düğme ve Ayarlar', (
+    testWidgets('yalnızca durum satırı, beş büyük düğme ve Ayarlar', (
       tester,
     ) async {
       await pumpApp(tester);
@@ -66,16 +66,16 @@ void main() {
         'Ayrıntılar',
         'GPS Aktif',
         'GPS Kapalı',
-        'Nereye gitmek istiyorsunuz?',
       ]) {
         expect(find.text(banned), findsNothing, reason: banned);
       }
       expect(find.text('Engelsiz Kampüs · GPS kapalı · Demo'), findsOneWidget);
-      expect(find.byType(BigButton), findsNWidgets(4));
+      expect(find.byType(BigButton), findsNWidgets(5));
+      expect(find.text('Listeden Hedef Seç'), findsOneWidget);
       expect(find.text('Ayarlar'), findsOneWidget);
     });
 
-    testWidgets('ekran okuyucu sırası: durum, dört düğme, en son Ayarlar', (
+    testWidgets('ekran okuyucu sırası: durum, beş düğme, en son Ayarlar', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
@@ -87,34 +87,37 @@ void main() {
         banner,
         'Engelsiz Kampüs · GPS açık · Demo',
         StudentHomeLabels.where,
+        StudentHomeLabels.pickFromList,
         StudentHomeLabels.whereAmI,
         StudentHomeLabels.help,
         StudentHomeLabels.report,
         StudentHomeLabels.settings,
       ]);
-      expect(interactiveLabels(tester), hasLength(5));
+      // Beş büyük düğme + küçük "Ayarlar".
+      expect(interactiveLabels(tester), hasLength(6));
       expect(smallTargets(tester), isEmpty);
       semantics.dispose();
     });
 
-    testWidgets('dört düğme ekranı eşit böler, aralarında 12 dp; yazı en az '
+    testWidgets('beş düğme ekranı eşit böler, aralarında 12 dp; yazı en az '
         '24 sp ve kalın', (tester) async {
       await pumpApp(tester, size: const Size(400, 800));
       final rects = [
         for (final e in find.byType(BigButton).evaluate())
           tester.getRect(find.byWidget(e.widget)),
       ];
-      expect(rects, hasLength(4));
+      expect(rects, hasLength(5));
       for (final r in rects) {
         expect(r.height, closeTo(rects.first.height, 1));
         expect(r.width, closeTo(400 - 32, 1)); // tam genişlik (kenar 16)
-        expect(r.height, greaterThan(800 / 4 - 60));
+        expect(r.height, greaterThan(800 / 5 - 70));
       }
       for (var i = 1; i < rects.length; i++) {
         expect(rects[i].top - rects[i - 1].bottom, closeTo(12, 0.5));
       }
       for (final label in [
         'Nereye gitmek istiyorsun?',
+        'Listeden Hedef Seç',
         'Neredeyim?',
         'Yardım İste',
         'Engel Bildir',
@@ -176,7 +179,7 @@ void main() {
   });
 
   group('Sesle hedef', () {
-    testWidgets('önce "Gitmek istediğiniz yeri söyleyin" der, sonra dinler; '
+    testWidgets('önce "Gitmek istediğin yeri söyle" der, sonra dinler; '
         'tek yer bulunursa rota özeti ve iki büyük düğme', (tester) async {
       final semantics = tester.ensureSemantics();
       final speech = FakeSpeechEngine();
@@ -214,7 +217,7 @@ void main() {
       expect(readingOrder(tester), [
         banner,
         sentence,
-        'Rotayı başlat. Başlatmak için çift dokunun.',
+        'Rotayı başlat.',
         'Başka yer seç. Hedef listesini açar.',
         'Geri',
       ]);
@@ -271,7 +274,7 @@ void main() {
         location: SimulatedLocationService(initialFix: fixAt(atMainGate)),
       );
       await tap(tester, 'Nereye gitmek istiyorsun?');
-      expect(find.text('Hangisine gitmek istiyorsunuz?'), findsOneWidget);
+      expect(find.text('Hangisine gitmek istiyorsun?'), findsOneWidget);
       expect(find.text('Fen Fakültesi Girişi'), findsOneWidget);
       expect(find.text('Mühendislik Fakültesi Girişi'), findsOneWidget);
       expect(interactiveLabels(tester).length, lessThanOrEqualTo(5));
@@ -326,7 +329,7 @@ void main() {
       expect(find.text('Başlangıç Noktasını Seç'), findsOneWidget);
       await tap(tester, 'Başlangıç Noktasını Seç');
       expect(
-        find.text('Yemekhane Girişi: Nereden başlıyorsunuz?'),
+        find.text('Yemekhane Girişi: Nereden başlıyorsun?'),
         findsOneWidget,
       );
       await tap(tester, 'Ana Giriş');
@@ -477,9 +480,8 @@ void main() {
       expect(order[2], startsWith('Tekrar dinle. Mevcut talimat: '));
       expect(order[2], matches(RegExp(r'Hedefe \d+ metre kaldı\.$')));
       expect(order.sublist(3), [
-        'Neredeyim? Konumunuzu sesli duymak için çift dokunun.',
-        'Yardım iste. Rota devam ederken gönüllüden yardım istemek için çift '
-            'dokunun.',
+        'Neredeyim? Konumunu sesli duy.',
+        'Yardım iste. Rota devam ederken gönüllüden yardım iste.',
         'Rotayı bitir. Önce onay sorulur.',
         'Geri',
       ]);
@@ -509,7 +511,7 @@ void main() {
       await tap(tester, 'Neredeyim?');
       expect(speech.spoken.last, contains('Ana Giriş'));
       await tap(tester, 'Yardım İste');
-      expect(find.text('Ne tür yardım istiyorsunuz?'), findsOneWidget);
+      expect(find.text('Ne tür yardım istiyorsun?'), findsOneWidget);
       // Geri: navigasyon sürüyor.
       await tap(tester, 'Geri');
       expect(find.text('Tekrar Dinle'), findsOneWidget);
@@ -520,7 +522,7 @@ void main() {
       final awake = await startNavigation(tester);
       expect(awake.isOn, isTrue);
       await tap(tester, 'Rotayı Bitir');
-      expect(find.text('Rotayı bitirmek istiyor musunuz?'), findsOneWidget);
+      expect(find.text('Rotayı bitirmek istiyor musun?'), findsOneWidget);
       expect(find.text('Evet, bitir'), findsOneWidget);
       expect(find.text('Hayır, devam et'), findsOneWidget);
       await tap(tester, 'Hayır, devam et');
@@ -528,7 +530,7 @@ void main() {
 
       // Geri düğmesi de önce sorar.
       await tap(tester, 'Geri');
-      expect(find.text('Rotayı bitirmek istiyor musunuz?'), findsOneWidget);
+      expect(find.text('Rotayı bitirmek istiyor musun?'), findsOneWidget);
       await tap(tester, 'Evet, bitir');
       expect(find.text('Tekrar Dinle'), findsNothing);
       expect(awake.isOn, isFalse);
@@ -567,7 +569,7 @@ void main() {
       await tap(tester, 'Yardım İste');
       expect(readingOrder(tester), [
         banner,
-        'Ne tür yardım istiyorsunuz?',
+        'Ne tür yardım istiyorsun?',
         'Kayboldum',
         'Engelle karşılaştım',
         'Bina girişini bulamıyorum',
@@ -582,8 +584,7 @@ void main() {
       expect(readingOrder(tester), [
         banner,
         helpConsentQuestion,
-        'Yardım türü: Kayboldum. Demo modu: talep bu telefonda kalır, '
-            'kimseye gitmez.',
+        'Yardım türü: Kayboldum. Demo: talep simüle edilir, kimseye gitmez.',
         'Evet, yardım iste',
         'Vazgeç',
         'Geri',
@@ -593,8 +594,14 @@ void main() {
       await tap(tester, 'Evet, yardım iste');
       final request = local.helpRequests.values.single;
       expect(request.type, HelpType.lost);
-      expect(speech.spoken.last, helpStatusMessage(HelpStatus.open));
-      expect(find.text(helpStatusMessage(HelpStatus.open)), findsOneWidget);
+      expect(
+        speech.spoken.last,
+        helpStatusMessage(HelpStatus.open, demo: true),
+      );
+      expect(
+        find.text(helpStatusMessage(HelpStatus.open, demo: true)),
+        findsOneWidget,
+      );
       expect(find.text('Talebi İptal Et'), findsOneWidget);
       expect(interactiveLabels(tester).length, lessThanOrEqualTo(5));
 
@@ -608,15 +615,18 @@ void main() {
             etaMinutes: 3,
           );
       await tester.pumpAndSettle();
-      const accepted =
-          'Ayşe yardım talebinizi kabul etti, yaklaşık 3 dakikada yanınızda. '
-          'Konumunuz yalnızca bu gönüllüyle paylaşılıyor.';
+      // Demo modu: ad ve "3 dakikada yanında" gibi gerçek işlem izlenimi
+      // veren bilgiler söylenmez.
+      final accepted = helpStatusMessage(HelpStatus.accepted, demo: true);
       expect(speech.spoken.last, accepted);
       expect(find.text(accepted), findsOneWidget);
       expect(local.helpLocations[request.id], isNotNull);
 
       await tap(tester, 'Talebi İptal Et');
-      expect(speech.spoken.last, helpStatusMessage(HelpStatus.cancelled));
+      expect(
+        speech.spoken.last,
+        helpStatusMessage(HelpStatus.cancelled, demo: true),
+      );
       expect(local.helpLocations[request.id], isNull);
       await tap(tester, 'Ana Ekrana Dön');
       expect(find.text('Nereye gitmek istiyorsun?'), findsOneWidget);
@@ -650,7 +660,10 @@ void main() {
       await tap(tester, 'Yardım İste');
       await tap(tester, 'Engelle karşılaştım');
       await tap(tester, 'Evet, yardım iste');
-      expect(announcements.last, helpStatusMessage(HelpStatus.open));
+      expect(
+        announcements.last,
+        helpStatusMessage(HelpStatus.open, demo: true),
+      );
       expect(speech.spoken, isEmpty);
     });
   });
@@ -678,7 +691,7 @@ void main() {
       ];
       expect(readingOrder(tester), [
         banner,
-        'Hangi engelle karşılaştınız?',
+        'Hangi engelle karşılaştın?',
         ...labels,
         'Geri',
       ]);
@@ -698,18 +711,18 @@ void main() {
 
       await tap(tester, 'Kazı/inşaat');
       expect(
-        find.text('Engel bulunduğunuz konuma bildirilecek. Gönderilsin mi?'),
+        find.text('Engel bulunduğun konuma bildirilecek. Gönderilsin mi?'),
         findsOneWidget,
       );
       expect(interactiveLabels(tester), [
         'Evet, gönder',
-        'Açıklama ekle. İsteğe bağlı; yazmadan da gönderebilirsiniz.',
+        'Açıklama ekle. İsteğe bağlı; yazmadan da gönderebilirsin.',
         'Vazgeç',
         'Geri',
       ]);
       await tap(tester, 'Evet, gönder');
-      expect(speech.spoken.last, reportReceivedMessage);
-      expect(find.text(reportReceivedMessage), findsOneWidget);
+      expect(speech.spoken.last, reportDemoMessage);
+      expect(find.text(reportDemoMessage), findsOneWidget);
       final saved = containerOf(tester)
           .read(localBackendProvider)
           .reports
@@ -756,7 +769,7 @@ void main() {
       await tap(tester, 'Diğer');
       expect(
         find.text(
-          'Konumunuz alınamadı; engel konumsuz bildirilecek. Gönderilsin mi?',
+          'Konumun alınamadı; engel konumsuz bildirilecek. Gönderilsin mi?',
         ),
         findsOneWidget,
       );
@@ -847,14 +860,27 @@ void main() {
       testWidgets('$name: amaç önce okunur, Geri en son; dokunma alanları '
           '64 dp', (tester) async {
         final semantics = tester.ensureSemantics();
-        await open(tester, name);
+        // Test yazı tipinde her harf 1 em genişliğinde: "Nereye gitmek
+        // istiyorsun?" gerçekteki 2 satır yerine 4 satır olur ve beş düğme
+        // 900 dp'ye sığmaz (son düğme kaydırılınca görünür). Gerçek yazı
+        // tipiyle 360x760'ta sığdığı ekran görüntüsünde doğrulanıyor.
+        await open(
+          tester,
+          name,
+          size: name == 'ana ekran'
+              ? const Size(400, 1100)
+              : const Size(400, 900),
+        );
         final order = readingOrder(tester);
         expect(order.first, banner);
         if (name != 'ana ekran') {
           expect(order.last, 'Geri', reason: order.join(' | '));
         }
         expect(smallTargets(tester), isEmpty);
-        if (name != 'engel bildir' && name != 'hedef listesi') {
+        if (name == 'ana ekran') {
+          // En fazla 5 ana öğe: beş büyük düğme (+ küçük "Ayarlar").
+          expect(find.byType(BigButton), findsNWidgets(5));
+        } else if (name != 'engel bildir' && name != 'hedef listesi') {
           expect(
             interactiveLabels(tester).length,
             lessThanOrEqualTo(5),

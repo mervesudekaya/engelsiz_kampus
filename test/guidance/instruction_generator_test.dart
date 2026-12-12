@@ -64,31 +64,28 @@ CampusEdge withProps(
 
 void main() {
   group('Dönüş yönü', () {
-    test('90 derece sağ: "sağa dönün"', () {
+    test('90 derece sağ: "sağa dön"', () {
       final steps = stepsWithTurn(90);
       expect(steps[1].maneuver, Maneuver.right);
-      expect(steps[1].instruction, startsWith('Meydan noktasında sağa dönün.'));
+      expect(steps[1].instruction, startsWith('Meydan noktasında sağa dön.'));
       expect(steps[1].turnAngle, closeTo(90, 0.5));
     });
 
-    test('90 derece sol: "sola dönün"', () {
+    test('90 derece sol: "sola dön"', () {
       final steps = stepsWithTurn(270);
       expect(steps[1].maneuver, Maneuver.left);
-      expect(steps[1].instruction, startsWith('Meydan noktasında sola dönün.'));
+      expect(steps[1].instruction, startsWith('Meydan noktasında sola dön.'));
     });
 
-    test('aynı yönde devam: "düz ilerleyin"', () {
+    test('aynı yönde devam: "düz ilerle"', () {
       final steps = stepsWithTurn(5);
       expect(steps[1].maneuver, Maneuver.straight);
-      expect(
-        steps[1].instruction,
-        startsWith('Meydan noktasında düz ilerleyin.'),
-      );
+      expect(steps[1].instruction, startsWith('Meydan noktasında düz ilerle.'));
     });
 
-    test('30 derece: "hafif sağa / sola yönelin"', () {
-      expect(stepsWithTurn(30)[1].instruction, contains('hafif sağa yönelin'));
-      expect(stepsWithTurn(330)[1].instruction, contains('hafif sola yönelin'));
+    test('30 derece: "hafif sağa / sola yönel"', () {
+      expect(stepsWithTurn(30)[1].instruction, contains('hafif sağa yönel'));
+      expect(stepsWithTurn(330)[1].instruction, contains('hafif sola yönel'));
     });
 
     test('keskin dönüş ve geri dönüş', () {
@@ -110,18 +107,18 @@ void main() {
     test('dönüş cümlesi sonraki noktayı ve mesafeyi söyler', () {
       expect(
         stepsWithTurn(90)[1].instruction,
-        contains('Kütüphane yönünde 50 metre ilerleyin.'),
+        contains('Kütüphane yönünde 50 metre ilerle.'),
       );
     });
   });
 
   group('Uyarılar', () {
-    test('bordürlü kenarda "bordüre dikkat edin"', () {
+    test('bordürlü kenarda "bordüre dikkat et"', () {
       final steps = stepsWithTurn(
         90,
         secondEdge: (e) => withProps(e, curbs: 1),
       );
-      expect(steps[1].instruction, contains('Bordüre dikkat edin.'));
+      expect(steps[1].instruction, contains('Bordüre dikkat et.'));
       expect(steps[1].warnings.map((w) => w.kind), contains(WarningKind.curb));
       // Bordürsüz ilk kenarda uyarı yok.
       expect(steps[0].instruction, isNot(contains('ordür')));
@@ -134,7 +131,7 @@ void main() {
       );
       expect(
         steps[1].instruction,
-        contains('2 bordür var, bordüre dikkat edin.'),
+        contains('2 bordür var, bordüre dikkat et.'),
       );
     });
 
@@ -173,7 +170,7 @@ void main() {
       expect(first.maneuver, Maneuver.start);
       expect(
         first.instruction,
-        'Kapı noktasından yola çıkın. Meydan yönünde 60 metre düz ilerleyin.',
+        'Kapı noktasından yola çık. Meydan yönünde 60 metre düz ilerle.',
       );
     });
 
@@ -181,8 +178,8 @@ void main() {
       final steps = stepsWithTurn(90, landmarkB: 'Ortada süs havuzu');
       expect(
         steps[1].instruction,
-        'Meydan noktasında sağa dönün. Yer işareti: Ortada süs havuzu. '
-        'Kütüphane yönünde 50 metre ilerleyin.',
+        'Meydan noktasında sağa dön. Yer işareti: Ortada süs havuzu. '
+        'Kütüphane yönünde 50 metre ilerle.',
       );
     });
 
@@ -193,7 +190,7 @@ void main() {
       expect(last.nextEdge, isNull);
       expect(
         last.instruction,
-        'Hedefe yaklaştınız: Kütüphane. Yer işareti: Otomatik kayar kapı. '
+        'Hedefe yaklaştın: Kütüphane. Yer işareti: Otomatik kayar kapı. '
         'Rota tamamlandı.',
       );
     });
@@ -221,7 +218,7 @@ void main() {
         expect(steps, hasLength(6));
         expect(steps.first.instruction, startsWith('Ana Giriş noktasından'));
         // Güvenlik Kavşağı -> Merkez Meydan kenarında bir bordür var.
-        expect(steps[1].instruction, contains('Bordüre dikkat edin.'));
+        expect(steps[1].instruction, contains('Bordüre dikkat et.'));
         expect(steps[3].instruction, contains('Rampa var.'));
         expect(
           steps.last.instruction,

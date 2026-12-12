@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:engelsiz_kampus/backend/models/app_user.dart';
 import 'package:engelsiz_kampus/core/router/app_routes.dart';
+import 'package:engelsiz_kampus/core/widgets/demo_mode_banner.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,7 +19,7 @@ void main() {
         role: UserRole.volunteer,
       );
 
-      expect(find.text('Nereye gitmek istiyorsunuz?'), findsOneWidget);
+      expect(find.text('Nereye gitmek istiyorsun?'), findsOneWidget);
       expect(find.text('Neredeyim?'), findsOneWidget);
       expect(find.text('Sesli Dinle'), findsOneWidget);
       expect(find.text('Ayrıntılar'), findsOneWidget);
@@ -35,7 +36,7 @@ void main() {
       expect(find.text('Diğer işlemler'), findsNothing);
       expect(find.text('Gönüllü paneli'), findsNothing);
       expect(find.text('Yönetici paneli'), findsNothing);
-      expect(find.text('Demo Modu · Uydurma kampüs verisi'), findsOneWidget);
+      expect(find.text('Demo modu · Gerçek veri değil'), findsOneWidget);
     });
 
     testWidgets('Demo Modu etiketi başka ekranlarda da kalır', (tester) async {
@@ -47,8 +48,8 @@ void main() {
       await tapTab(tester, 'Profil');
       await tester.tap(find.text('Tüm ayarlar'));
       await tester.pumpAndSettle();
-      expect(find.text('Merdivenden kesinlikle kaçın'), findsOneWidget);
-      expect(find.text('Demo Modu · Uydurma kampüs verisi'), findsOneWidget);
+      expect(find.text('Merdivenleri asla kullanma'), findsOneWidget);
+      expect(find.text('Demo modu · Gerçek veri değil'), findsOneWidget);
     });
   });
 
@@ -61,7 +62,7 @@ void main() {
         role: UserRole.volunteer,
       );
 
-      await tester.tap(find.text('Nereye gitmek istiyorsunuz?'));
+      await tester.tap(find.text('Nereye gitmek istiyorsun?'));
       await tester.pumpAndSettle();
 
       // Türkçe karakter kullanmadan aranır.
@@ -71,7 +72,7 @@ void main() {
       await tester.tap(find.text('Mühendislik Fakültesi Girişi'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Nereden başlıyorsunuz?'), findsOneWidget);
+      expect(find.text('Nereden başlıyorsun?'), findsOneWidget);
       expect(find.text('Hedef: Mühendislik Fakültesi Girişi'), findsOneWidget);
       await tester.tap(find.text('Ana Giriş'));
       await tester.pumpAndSettle();
@@ -145,7 +146,7 @@ void main() {
       final prefs = await pumpApp(tester, size: const Size(400, 1400));
       await goTo(tester, AppRoutes.settings);
 
-      await tester.tap(find.text('Merdivenden kesinlikle kaçın'));
+      await tester.tap(find.text('Merdivenleri asla kullanma'));
       await tester.pumpAndSettle();
       expect(prefs.getBool('avoidStairs'), isTrue);
 
@@ -165,7 +166,7 @@ void main() {
       await pumpApp(tester, size: const Size(400, 1400), speech: speech);
       await goTo(tester, AppRoutes.settings);
 
-      await tester.tap(find.text('Merdivenden kesinlikle kaçın'));
+      await tester.tap(find.text('Merdivenleri asla kullanma'));
       await tester.pumpAndSettle();
       expect(speech.spoken.last, 'Merdivenden kaçınma açıldı.');
 
@@ -207,8 +208,8 @@ void main() {
       expect(find.text('Kampüs haritası yüklenemedi'), findsOneWidget);
       expect(find.textContaining('hata bulundu'), findsOneWidget);
       expect(find.textContaining('olmayan bir düğüme'), findsOneWidget);
-      expect(find.text('Demo Modu · Uydurma kampüs verisi'), findsOneWidget);
-      expect(find.text('Nereye gitmek istiyorsunuz?'), findsNothing);
+      expect(find.text('Demo modu · Gerçek veri değil'), findsOneWidget);
+      expect(find.text('Nereye gitmek istiyorsun?'), findsNothing);
     });
 
     testWidgets('bozuk JSON da hata ekranı gösterir', (tester) async {
@@ -273,13 +274,14 @@ void main() {
       );
 
       expect(
-        find.bySemanticsLabel(
-          'Nereye gitmek istiyorsunuz? Hedef seçmek için dokunun.',
-        ),
+        find.bySemanticsLabel('Nereye gitmek istiyorsun? Hedef seç.'),
         findsOneWidget,
       );
       expect(find.bySemanticsLabel(RegExp(r'^Sesli dinle\.')), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp(r'^Demo Modu\.')), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(DemoModeBanner.semanticsText),
+        findsOneWidget,
+      );
       expect(find.bySemanticsLabel('GPS kapalı'), findsOneWidget);
       expect(
         find.bySemanticsLabel(RegExp(r'^Neredeyim ayrıntıları\.')),

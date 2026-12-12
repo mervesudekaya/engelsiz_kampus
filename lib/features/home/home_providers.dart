@@ -34,7 +34,7 @@ class HomeLocation {
     }
     if (!answer.reliable) return 'Konum kesin değil · en yakın: ${node.name}';
     if (distance > farAwayMeters) {
-      return 'Kayıtlı kampüs noktalarından uzaktasınız';
+      return 'Kayıtlı kampüs noktalarından uzaktasın';
     }
     final meters = distance < 8
         ? 'birkaç metre'

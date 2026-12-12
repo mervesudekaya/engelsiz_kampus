@@ -110,7 +110,7 @@ class _RouteFoundScreenState extends ConsumerState<RouteFoundScreen> {
     if (!availability.isAvailable) {
       setState(
         () => _state = _NoStart(
-          '${availability.message} Başlangıç noktasını listeden seçin.',
+          '${availability.message} Başlangıç noktasını listeden seç.',
         ),
       );
       return;
@@ -166,7 +166,7 @@ class _RouteFoundScreenState extends ConsumerState<RouteFoundScreen> {
     switch (state) {
       case _Locating():
         return SimplePage(
-          title: 'Konumunuz alınıyor, rota hesaplanıyor…',
+          title: 'Konumun alınıyor, rota hesaplanıyor…',
           children: [const Spacer(), otherPlace],
         );
       case _NoStart(:final message):
@@ -183,8 +183,8 @@ class _RouteFoundScreenState extends ConsumerState<RouteFoundScreen> {
                     icon: Icons.my_location,
                     tone: BigButtonTone.hero,
                     semanticsLabel:
-                        'Başlangıç noktasını seç. Bulunduğunuz yeri '
-                        'listeden seçmek için çift dokunun.',
+                        'Başlangıç noktasını seç. Bulunduğun yeri '
+                        'listeden seçebilirsin.',
                     onPressed: () => context.pushReplacement(
                       AppRoutes.pickStartFor(widget.targetId),
                     ),
@@ -197,7 +197,7 @@ class _RouteFoundScreenState extends ConsumerState<RouteFoundScreen> {
         );
       case _Ready(:final startId):
         if (startId == widget.targetId) {
-          final text = 'Zaten ${target.name} yakınındasınız.';
+          final text = 'Zaten ${target.name} yakınındasın.';
           _speakOnce(text);
           return SimplePage(title: text, children: [otherPlace]);
         }
@@ -225,8 +225,7 @@ class _RouteFoundScreenState extends ConsumerState<RouteFoundScreen> {
                     label: 'Rotayı Başlat',
                     icon: Icons.navigation,
                     tone: BigButtonTone.hero,
-                    semanticsLabel:
-                        'Rotayı başlat. Başlatmak için çift dokunun.',
+                    semanticsLabel: 'Rotayı başlat.',
                     onPressed: () => _start(startId),
                   ),
                   otherPlace,

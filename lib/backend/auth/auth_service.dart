@@ -182,9 +182,9 @@ class FirebaseAuthService implements AuthService {
     'wrong-password' ||
     'invalid-credential' => 'E-posta veya şifre hatalı.',
     'too-many-requests' =>
-      'Çok fazla deneme yapıldı. Bir süre sonra tekrar deneyin.',
+      'Çok fazla deneme yapıldı. Bir süre sonra tekrar dene.',
     'network-request-failed' =>
-      'İnternet bağlantısı yok. Bağlantınızı kontrol edin.',
+      'İnternet bağlantısı yok. Bağlantını kontrol et.',
     'operation-not-allowed' =>
       'Bu giriş yöntemi Firebase konsolunda açılmamış.',
     _ => 'Giriş yapılamadı (${e.code}).',
@@ -237,7 +237,7 @@ class DemoAuthService implements AuthService {
   @override
   Future<void> signInWithEmail(String email, String password) async =>
       throw const AuthFailure(
-        'Demo modunda e-posta ile giriş yok. Aşağıdan bir demo rolü seçin.',
+        'Demo modunda e-posta ile giriş yok. Aşağıdan bir demo rolü seç.',
       );
 
   @override

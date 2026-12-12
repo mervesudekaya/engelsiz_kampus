@@ -128,7 +128,7 @@ class GuidanceEngine extends ChangeNotifier {
     if (_nextNodeIndex >= _steps.length) return null;
     final step = _steps[_nextNodeIndex];
     return step.maneuver == Maneuver.start
-        ? '${step.node.name}: rotaya katılın'
+        ? '${step.node.name}: rotaya katıl'
         : step.shortText;
   }
 
@@ -274,7 +274,7 @@ class GuidanceEngine extends ChangeNotifier {
     final onRoute = route.edges.skip(firstRemaining).any((e) => e.id == edgeId);
     if (onRoute && _status == GuidanceStatus.navigating) {
       _say(
-        'Önünüzdeki yol kapatıldı. Yeni rota hesaplanıyor.',
+        'Önündeki yol kapatıldı. Yeni rota hesaplanıyor.',
         SpeechPriority.critical,
         HapticPattern.deviation,
       );
@@ -323,7 +323,7 @@ class GuidanceEngine extends ChangeNotifier {
         if (!_offRoute) {
           _offRoute = true;
           _say(
-            'Rotadan çıktınız. Yeni rota hesaplanıyor.',
+            'Rotadan çıktın. Yeni rota hesaplanıyor.',
             SpeechPriority.deviation,
             HapticPattern.deviation,
           );
@@ -334,7 +334,7 @@ class GuidanceEngine extends ChangeNotifier {
           _offRoute = false;
           _rerouteTimer?.cancel();
           _say(
-            'Rotaya geri döndünüz.',
+            'Rotaya geri döndün.',
             SpeechPriority.info,
             HapticPattern.general,
           );
@@ -428,7 +428,7 @@ class GuidanceEngine extends ChangeNotifier {
     if (route == null) {
       _fail(
         'Hedefe ulaşan kullanılabilir bir yol bulunamadı. Lütfen '
-        'olduğunuz yerde durun ve yardım isteyin.',
+        'olduğun yerde dur ve yardım iste.',
       );
       return;
     }
@@ -453,7 +453,7 @@ class GuidanceEngine extends ChangeNotifier {
       _nextNodeIndex = 0;
       final direction = _orientationSentence(first.node);
       _currentInstruction = [
-        'Önce ${first.node.name} noktasına gidin, '
+        'Önce ${first.node.name} noktasına git, '
             '${approximateDistance(distance)}.',
         ?direction,
       ].join(' ');

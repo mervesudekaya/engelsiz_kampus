@@ -73,12 +73,12 @@ class AboutScreen extends ConsumerWidget {
             ),
             p(
               'Cezalar "bu engelden kaçınmak için kaç metre fazladan yürümeye '
-              'değer?" sorusunun cevabıdır. "Merdivenden kesinlikle kaçın" '
+              'değer?" sorusunun cevabıdır. "Merdivenleri asla kullanma" '
               'ayarı açıkken merdivenli yollar ceza almaz, hiç kullanılmaz.',
             ),
             p(
               'Rota Analizi ekranında katsayıları ve hazır profilleri (görme '
-              'engelli, hareket kısıtlılığı, özel) deneyebilirsiniz; orada '
+              'engelli, hareket kısıtlılığı, özel) deneyebilirsin; orada '
               'eğim cezası da vardır. Navigasyon her zaman yukarıdaki '
               'varsayılan katsayıları kullanır.',
             ),
@@ -113,13 +113,13 @@ class AboutScreen extends ConsumerWidget {
               isDemo
                   ? 'Şu anki demo graf OpenStreetMap\'ten alınmamıştır; elle '
                         'yazılmış uydurma veridir.'
-                  : 'Kampüs grafınız OpenStreetMap verisi içeriyorsa bu '
+                  : 'Kampüs grafın OpenStreetMap verisi içeriyorsa bu '
                         'atıf geçerlidir.',
             ),
             const SectionHeader('Bilinen sınırlılıklar'),
             bullet(
               'GPS birkaç metreden birkaç on metreye kadar sapabilir; yüksek '
-              'binaların arasında hata büyür. Telefon nerede olduğunuzu '
+              'binaların arasında hata büyür. Telefon nerede olduğunu '
               'yanlış sanabilir.',
             ),
             bullet(

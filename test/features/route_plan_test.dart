@@ -55,7 +55,7 @@ void main() {
   test('merdiven yasağı yüzünden rota yoksa ayar önerilir', () {
     final g = graph(['a', 'b'], [edge('ab', 'a', 'b', 10, stairs: 5)]);
     final plan = RoutePlan.compute(g, 'a', 'b', avoidStairs: true);
-    expect(plan.failureMessage, contains('Merdivenden kesinlikle kaçın'));
+    expect(plan.failureMessage, contains('Merdivenleri asla kullanma'));
   });
 
   test('başlangıç ve hedef aynıysa rota verilmez', () {

@@ -64,8 +64,7 @@ class RoutePlan {
       return RoutePlan._(
         shortest: shortest,
         accessible: accessible,
-        failureMessage:
-            'Başlangıç ve hedef aynı nokta. Farklı bir hedef seçin.',
+        failureMessage: 'Başlangıç ve hedef aynı nokta. Farklı bir hedef seç.',
       );
     }
     if (!shortest.found || !accessible.found) {
@@ -75,7 +74,7 @@ class RoutePlan {
         accessible: accessible,
         failureMessage:
             avoidStairs && shortest.failureReason == RouteFailureReason.noPath
-            ? '$message "Merdivenden kesinlikle kaçın" ayarını kapatırsanız '
+            ? '$message "Merdivenleri asla kullanma" ayarını kapatırsan '
                   'merdivenli bir yol bulunabilir.'
             : message,
       );

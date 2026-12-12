@@ -60,9 +60,7 @@ String mapSemanticsSummary({
     parts.add('Hedef: $target. $meters metrelik $kind rota gösteriliyor.');
   }
   parts.add(
-    fix == null
-        ? 'Konumunuz alınamadı.'
-        : 'Konumunuz mavi noktayla gösteriliyor.',
+    fix == null ? 'Konumun alınamadı.' : 'Konumun mavi noktayla gösteriliyor.',
   );
   return parts.join(' ');
 }
@@ -406,9 +404,8 @@ class _CreateRouteCard extends StatelessWidget {
             container: true,
             button: true,
             label: summary == null
-                ? 'Rota oluştur. Hedef seçmek için dokunun.'
-                : 'Rota oluştur. Seçili rota: $summary. Yeni hedef seçmek '
-                      'için dokunun.',
+                ? 'Rota oluştur. Hedef seç.'
+                : 'Rota oluştur. Seçili rota: $summary. Yeni hedef seç.',
             onTap: onCreate,
             excludeSemantics: true,
             child: InkWell(
@@ -454,7 +451,7 @@ class _CreateRouteCard extends StatelessWidget {
             label: 'Sesli Yönlendirme',
             icon: Icons.record_voice_over,
             semanticsLabel: summary == null
-                ? 'Sesli yönlendirme. Önce hedef seçmeniz istenir.'
+                ? 'Sesli yönlendirme. Önce hedef seçmen istenir.'
                 : 'Sesli yönlendirme. Seçili rotayla sesli navigasyonu '
                       'başlatır.',
             onPressed: onVoiceGuidance,
