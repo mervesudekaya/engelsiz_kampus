@@ -274,6 +274,17 @@ firebase deploy --only firestore:rules,firestore:indexes
 - Firebase Auth başka uzantıyla hesap açılmasını kendi başına engellemez; böyle bir hesap uygulamada reddedilir ve kurallar gereği hiçbir veriye erişemez. Kaydı sunucuda da engellemek için Identity Platform'un *blocking functions* özelliği kullanılabilir.
 - Demo modunda (Firebase yok) giriş simüle edilir ve ekranda "Demo" yazar.
 
+## Kademeli destek ve Güvenliği Ara
+
+1. Yardım talebi önce en yakın 3 müsait gönüllüye gider. Biri "Şu an müsait değilim" derse sıradaki en yakın gönüllü eklenir.
+2. 60 saniye içinde kimse kabul etmezse (ya da sorulanların hepsi reddederse) tüm müsait gönüllülere gider.
+3. Yine kabul gelmezse Engelli Öğrenci Birimi'ne haber verilir; talep gönüllülere açık kalır. Hiç müsait gönüllü yoksa birime hemen haber verilir.
+
+- Öğrenci her aşamada sesli bilgilendirilir. Aynı talebi iki gönüllü kabul edemez (Firestore transaction + kural).
+- Aşamaları talep sahibinin telefonu yürütür (sunucu kodu yok). Gönüllünün yalnızca ~50 metreye yuvarlanmış konumu `volunteer_presence` belgesine yazılır.
+- Yardım ekranlarının altında her zaman büyük **Güvenliği Ara** düğmesi vardır.
+- Telefon numarası, birim bilgisi ve süreler tek dosyadadır: `lib/config/support_config.dart`. Numara `null` iken arama, birim kanalı yokken bildirim **simüle edilir** ve ekranda "Demo" yazar. Numara girilince düğme telefonun arama ekranını açar.
+
 ## Veri modeli (Firestore)
 
 ### users/{uid}
@@ -349,6 +360,8 @@ Denetlenen durumlar:
 - Yardım talebi yalnızca öğrenci maili ile açılır; anonim, başka uzantılı ya da sahte uzantılı hesap açamaz.
 - Maili doğrulanmamış ya da öğrenci maili olmayan "gönüllü" talepleri göremez.
 - Rolü olmayan personel, öğrenci mailli "admin" ve maili doğrulanmamış yönetici bildirim onaylayamaz.
+- Aynı talebi aynı anda iki gönüllü kabul edemez; yakın aşamasında yalnızca sorulan gönüllü kabul eder.
+- Gönüllü yalnızca kendini "müsait değilim" listesine ekler; aşamayı yalnızca talep sahibi ilerletir.
 - Standart kullanıcı ve gönüllü bildirimi onaylayamaz; `active_obstacles`'a yazamaz.
 - Başkasının `help_locations` belgesi okunamaz; kabul edilmemiş talebe konum yazılamaz.
 - İki gönüllü aynı talebi kabul edemez.

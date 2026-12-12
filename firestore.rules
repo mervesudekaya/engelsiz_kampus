@@ -121,12 +121,18 @@ service cloud.firestore {
     // sorusu buradan cevaplanır. Belge yalnızca müsaitlik ve zaman taşır;
     // ad, konum veya iletişim bilgisi YOKTUR.
 
+    // Kademeli destekte en yakın gönüllüleri seçmek için ~50 metreye
+    // yuvarlanmış yaklaşık konum da tutulabilir; yalnızca yardım
+    // isteyebilenler ve gönüllüler okur.
     match /volunteer_presence/{userId} {
-      allow read: if signedIn();
+      allow read: if canRequestHelp() || isVolunteer();
       allow create, update: if isVolunteer() && uid() == userId
-        && incoming().keys().hasOnly(['available', 'updatedAt'])
+        && incoming().keys().hasOnly(['available', 'updatedAt',
+             'approxLatitude', 'approxLongitude'])
         && incoming().available is bool
-        && incoming().updatedAt is timestamp;
+        && incoming().updatedAt is timestamp
+        && optionalNumber(incoming(), 'approxLatitude')
+        && optionalNumber(incoming(), 'approxLongitude');
       allow delete: if false;
     }
 
@@ -202,10 +208,39 @@ service cloud.firestore {
       return ['lost', 'guidance', 'findEntrance', 'obstacle', 'other'];
     }
 
+    // Kademeli destek: nearby (en yakın 2-3 gönüllü) -> all -> staff.
+    function helpStages() {
+      return ['nearby', 'all', 'staff'];
+    }
+
+    // Eski belgelerde aşama alanları yok: herkese açık sayılır.
+    function stageOf(data) {
+      return data.get('stage', 'all');
+    }
+
+    function targetsOf(data) {
+      return data.get('targetUids', []);
+    }
+
+    function declinedOf(data) {
+      return data.get('declinedBy', []);
+    }
+
+    // Talep bu gönüllüye soruluyor mu? (Yakın aşamasında yalnızca
+    // sorulanlar; "müsait değilim" diyen bir daha alamaz.)
+    function offeredTo(data, who) {
+      return !(who in declinedOf(data))
+        && (stageOf(data) != 'nearby' || who in targetsOf(data));
+    }
+
     match /help_requests/{requestId} {
       allow create: if canRequestHelp()
         && incoming().keys().hasOnly(['requesterUid', 'type', 'note', 'status',
-             'areaLabel', 'approxLatitude', 'approxLongitude', 'createdAt', 'acceptedBy'])
+             'areaLabel', 'approxLatitude', 'approxLongitude', 'createdAt', 'acceptedBy',
+             'stage', 'targetUids', 'declinedBy', 'stageStartedAt', 'staffNotifiedAt'])
+        && stageOf(incoming()) in helpStages()
+        && targetsOf(incoming()) is list && targetsOf(incoming()).size() <= 5
+        && declinedOf(incoming()) == []
         && incoming().requesterUid == uid()
         && incoming().status == 'open'
         && (!('acceptedBy' in incoming()) || incoming().acceptedBy == null)
@@ -217,7 +252,9 @@ service cloud.firestore {
         && optionalNumber(incoming(), 'approxLongitude');
 
       // Talep sahibi ve kabul eden gönüllü kendi talebini; gönüllüler yalnızca
-      // açık talepleri; yönetici hepsini okur.
+      // açık talepleri; yönetici hepsini okur. (Yakın aşamasında hangi
+      // gönüllüye gösterileceğini uygulama süzer; kabul ise aşağıda
+      // kuralla sınırlıdır.)
       allow read: if signedIn() && (
         resource.data.requesterUid == uid()
         || resource.data.acceptedBy == uid()
@@ -230,6 +267,7 @@ service cloud.firestore {
         (isVolunteer()
           && resource.data.status == 'open'
           && resource.data.requesterUid != uid()
+          && offeredTo(resource.data, uid())
           && incoming().status == 'accepted'
           && incoming().acceptedBy == uid()
           && incoming().acceptedAt is timestamp
@@ -241,6 +279,22 @@ service cloud.firestore {
                   && incoming().etaMinutes <= 120))
           && onlyChanges(['status', 'acceptedBy', 'acceptedAt',
                'volunteerName', 'etaMinutes']))
+        // 1b) Gönüllü "Şu an müsait değilim" der: yalnızca kendini
+        //     reddedenler listesine ekler.
+        || (isVolunteer()
+          && resource.data.status == 'open'
+          && !(uid() in declinedOf(resource.data))
+          && incoming().declinedBy == declinedOf(resource.data).concat([uid()])
+          && onlyChanges(['declinedBy']))
+        // 1c) Talep sahibi açık talepte aşamayı ilerletir (sıradaki
+        //     gönüllüyü ekler, tüm gönüllülere açar, birime haber verir).
+        || (resource.data.requesterUid == uid()
+          && resource.data.status == 'open'
+          && incoming().status == 'open'
+          && incoming().stage in helpStages()
+          && targetsOf(incoming()) is list && targetsOf(incoming()).size() <= 20
+          && incoming().stageStartedAt is timestamp
+          && onlyChanges(['stage', 'targetUids', 'stageStartedAt', 'staffNotifiedAt']))
         // 2) Talep sahibi iptal eder, tamamlar ya da süresi doldu der.
         || (resource.data.requesterUid == uid()
           && resource.data.status in ['open', 'accepted']

@@ -11,6 +11,7 @@ import '../../core/services/announcer.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/simple_page.dart';
 import '../../core/widgets/status_line.dart';
+import '../help/safety_call_button.dart';
 
 /// Öğrenci giriş ekranının metinleri (testler de kullanır).
 abstract final class StudentSignInTexts {
@@ -130,6 +131,8 @@ class _StudentSignInScreenState extends ConsumerState<StudentSignInScreen> {
     return SimplePage(
       title: StudentSignInTexts.title,
       fill: false,
+      // Giriş beklerken de güvenliğe ulaşılabilir.
+      pinned: const SafetyCallButton(),
       subtitle: Text(
         StudentSignInTexts.intro,
         style: theme.textTheme.bodyLarge,

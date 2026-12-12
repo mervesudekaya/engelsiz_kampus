@@ -157,7 +157,14 @@ class SimplePage extends StatelessWidget {
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: content),
+                  // Ekran okuyucu: kaydırılan alanın tamamı (amaç, içerik,
+                  // Geri), sonra sabit öğe.
+                  Expanded(
+                    child: Semantics(
+                      sortKey: const OrdinalSortKey(1),
+                      child: content,
+                    ),
+                  ),
                   Semantics(
                     sortKey: const OrdinalSortKey(2.5),
                     container: true,

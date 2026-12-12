@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../help/help_escalation.dart';
 import '../models/app_user.dart';
+import '../models/help_request.dart';
 import '../stream_utils.dart';
 import 'access_policy.dart';
 
@@ -66,8 +68,13 @@ abstract class AuthService {
   /// Çıkış yapar ve anonim kullanıcıya döner.
   Future<void> signOut();
 
-  /// Gönüllünün "Müsaitim" anahtarı.
-  Future<void> setAvailable(bool value);
+  /// Gönüllünün "Müsaitim" anahtarı. Konum verilirse ~50 metreye
+  /// yuvarlanarak yazılır (kademeli destekte en yakın gönüllüleri seçmek
+  /// için); kesin konum yazılmaz.
+  Future<void> setAvailable(bool value, {double? latitude, double? longitude});
+
+  /// Şu an müsait gönüllüler ve yaklaşık konumları.
+  Future<List<VolunteerPresence>> availableVolunteers();
 
   /// Şu an "Müsaitim" diyen gönüllü sayısı (gerçek veri). Kişisel bilgi
   /// içermez; yalnızca sayı.
@@ -257,14 +264,37 @@ class FirebaseAuthService implements AuthService {
       _db.collection('volunteer_presence');
 
   @override
-  Future<void> setAvailable(bool value) async {
+  Future<void> setAvailable(
+    bool value, {
+    double? latitude,
+    double? longitude,
+  }) async {
     final uid = _auth.currentUser?.uid;
     if (uid == null) throw const AuthFailure('Oturum açık değil.');
     final now = DateTime.now();
+    final share = value && latitude != null && longitude != null;
     final batch = _db.batch()
       ..update(_userDoc(uid), {'isAvailable': value, 'updatedAt': now})
-      ..set(_presence.doc(uid), {'available': value, 'updatedAt': now});
+      ..set(_presence.doc(uid), {
+        'available': value,
+        'updatedAt': now,
+        if (share) 'approxLatitude': roundForPresence(latitude),
+        if (share) 'approxLongitude': roundForPresence(longitude),
+      });
     await batch.commit();
+  }
+
+  @override
+  Future<List<VolunteerPresence>> availableVolunteers() async {
+    final snap = await _presence.where('available', isEqualTo: true).get();
+    return [
+      for (final d in snap.docs)
+        VolunteerPresence(
+          uid: d.id,
+          approxLatitude: (d.data()['approxLatitude'] as num?)?.toDouble(),
+          approxLongitude: (d.data()['approxLongitude'] as num?)?.toDouble(),
+        ),
+    ];
   }
 
   @override
@@ -316,6 +346,11 @@ class DemoAuthService implements AuthService {
 
   final _controller = StreamController<AppUser?>.broadcast();
   final _availability = <String, bool>{};
+  final _positions = <String, (double, double)>{};
+
+  /// Demo: bu telefondaki demo kişilerine ek olarak "müsait" sayılan
+  /// simüle gönüllüler (kademeli destek aşamaları denensin diye).
+  List<VolunteerPresence> Function() simulatedVolunteers = () => const [];
   late AppUser _current = _userFor(UserRole.user);
 
   AppUser _userFor(UserRole role) => AppUser(
@@ -397,8 +432,18 @@ class DemoAuthService implements AuthService {
   Future<void> signOut() async => switchRole(UserRole.user);
 
   @override
-  Future<void> setAvailable(bool value) async {
+  Future<void> setAvailable(
+    bool value, {
+    double? latitude,
+    double? longitude,
+  }) async {
     _availability[_current.uid] = value;
+    if (latitude != null && longitude != null) {
+      _positions[_current.uid] = (
+        roundForPresence(latitude),
+        roundForPresence(longitude),
+      );
+    }
     _emit(_current.copyWith(isAvailable: value));
     _presenceController.add(null);
   }
@@ -408,6 +453,18 @@ class DemoAuthService implements AuthService {
   /// Demo: bu telefondaki demo gönüllü / yöneticinin "Müsaitim" anahtarı
   /// sayılır. [isOffline] demo "internet yok" anahtarıdır.
   bool Function() isOffline = () => false;
+
+  @override
+  Future<List<VolunteerPresence>> availableVolunteers() async => [
+    for (final role in [UserRole.volunteer, UserRole.admin])
+      if (_availability[demoUids[role]] ?? false)
+        VolunteerPresence(
+          uid: demoUids[role]!,
+          approxLatitude: _positions[demoUids[role]]?.$1,
+          approxLongitude: _positions[demoUids[role]]?.$2,
+        ),
+    ...simulatedVolunteers(),
+  ];
 
   VolunteerAvailability get _availabilityNow => VolunteerAvailability(
     count: [

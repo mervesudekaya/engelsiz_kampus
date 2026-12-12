@@ -40,6 +40,37 @@ class DemoOfflineController extends Notifier<bool> {
   void set(bool value) => state = value;
 }
 
+/// Demo: "müsait" sayılan simüle gönüllüler (kampüsün farklı yerlerinde),
+/// kademeli destek aşamaları denensin diye. Hiçbiri gerçek kişi değildir;
+/// talep onlara gitmez. Testler boş liste vererek "kimse yok" senaryosunu
+/// dener.
+const demoSimulatedVolunteers = [
+  VolunteerPresence(
+    uid: 'demo-sim-1',
+    approxLatitude: 39.9013,
+    approxLongitude: 32.8605,
+  ),
+  VolunteerPresence(
+    uid: 'demo-sim-2',
+    approxLatitude: 39.9018,
+    approxLongitude: 32.8600,
+  ),
+  VolunteerPresence(
+    uid: 'demo-sim-3',
+    approxLatitude: 39.9006,
+    approxLongitude: 32.8608,
+  ),
+  VolunteerPresence(
+    uid: 'demo-sim-4',
+    approxLatitude: 39.9022,
+    approxLongitude: 32.8610,
+  ),
+];
+
+final demoSimulatedVolunteersProvider = Provider<List<VolunteerPresence>>(
+  (ref) => demoSimulatedVolunteers,
+);
+
 bool _isFirebase(Ref ref) =>
     ref.watch(backendModeProvider) == BackendMode.firebase;
 
@@ -51,7 +82,8 @@ final authServiceProvider = Provider<AuthService>((ref) {
     );
   }
   final demo = DemoAuthService()
-    ..isOffline = () => ref.read(demoOfflineProvider);
+    ..isOffline = (() => ref.read(demoOfflineProvider))
+    ..simulatedVolunteers = (() => ref.read(demoSimulatedVolunteersProvider));
   ref.listen(demoOfflineProvider, (_, _) => demo.notifyPresenceChanged());
   return demo;
 });

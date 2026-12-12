@@ -290,13 +290,16 @@ Future<void> main() async {
           {'available': false}), allowed);
     });
 
-    test('standart kullanıcı müsaitlik yazamaz, ama sayıyı okuyabilir',
+    test('standart kullanıcı müsaitlik yazamaz; yardım isteyebilen öğrenci '
+        'okuyabilir, anonim kullanıcı okuyamaz (yaklaşık konum içerir)',
         () async {
       expect(await anon.create('volunteer_presence/anon1', presence(true)),
           denied);
       await volunteer.create('volunteer_presence/vol1', presence(true));
-      expect(await anon.queryEquals('volunteer_presence', 'available', true),
+      expect(await student.queryEquals('volunteer_presence', 'available', true),
           allowed);
+      expect(await anon.queryEquals('volunteer_presence', 'available', true),
+          denied);
     });
 
     test('belgeye kişisel bilgi eklenemez', () async {
@@ -579,6 +582,101 @@ Future<void> main() async {
       await student.create('help_locations/h1', locationDoc('stu1', 'vol1'));
       expect(await other.delete('help_locations/h1'), denied);
       expect(await volunteer.delete('help_locations/h1'), allowed);
+    });
+  });
+
+  group('kademeli destek', skip: skip, () {
+    Map<String, Object?> nearbyDoc(List<String> targets) => {
+          ...helpDoc('stu1'),
+          'stage': 'nearby',
+          'targetUids': targets,
+          'declinedBy': <String>[],
+          'stageStartedAt': now,
+        };
+    final accept1 = {
+      'status': 'accepted',
+      'acceptedBy': 'vol1',
+      'acceptedAt': now
+    };
+
+    test('iki gönüllü aynı anda kabul ederse yalnızca biri alır', () async {
+      await student.create('help_requests/h1', helpDoc('stu1'));
+      final results = await Future.wait([
+        volunteer.update('help_requests/h1', accept1),
+        volunteer2.update('help_requests/h1',
+            {'status': 'accepted', 'acceptedBy': 'vol2', 'acceptedAt': now}),
+      ]);
+      expect(results.where((r) => r == allowed), hasLength(1));
+      expect(results.where((r) => r == denied), hasLength(1));
+    });
+
+    test('yakın aşamasında yalnızca sorulan gönüllü kabul eder', () async {
+      expect(await student.create('help_requests/h1', nearbyDoc(['vol2'])),
+          allowed);
+      expect(await volunteer.update('help_requests/h1', accept1), denied);
+      expect(
+          await volunteer2.update('help_requests/h1',
+              {'status': 'accepted', 'acceptedBy': 'vol2', 'acceptedAt': now}),
+          allowed);
+    });
+
+    test('talep "müsait değilim" listesiyle açılamaz', () async {
+      expect(
+          await student.create('help_requests/h1',
+              {...nearbyDoc(['vol1']), 'declinedBy': ['vol2']}),
+          denied);
+    });
+
+    test('gönüllü yalnızca kendini "müsait değilim" listesine ekler; '
+        'sonra kabul edemez', () async {
+      await student.create('help_requests/h1', nearbyDoc(['vol1', 'vol2']));
+      expect(
+          await volunteer
+              .update('help_requests/h1', {'declinedBy': ['vol2']}),
+          denied);
+      expect(
+          await volunteer.update('help_requests/h1',
+              {'declinedBy': ['vol1'], 'stage': 'all'}),
+          denied);
+      expect(
+          await volunteer
+              .update('help_requests/h1', {'declinedBy': ['vol1']}),
+          allowed);
+      expect(await volunteer.update('help_requests/h1', accept1), denied);
+    });
+
+    test('aşamayı yalnızca talep sahibi ilerletir', () async {
+      await student.create('help_requests/h1', nearbyDoc(['vol2']));
+      expect(
+          await volunteer.update('help_requests/h1',
+              {'stage': 'all', 'stageStartedAt': now}),
+          denied);
+      expect(
+          await student.update('help_requests/h1',
+              {'stage': 'all', 'stageStartedAt': now}),
+          allowed);
+      expect(
+          await student.update('help_requests/h1', {
+            'stage': 'staff',
+            'stageStartedAt': now,
+            'staffNotifiedAt': now,
+          }),
+          allowed);
+      expect(
+          await student.update('help_requests/h1',
+              {'stage': 'uydurma', 'stageStartedAt': now}),
+          denied);
+    });
+
+    test('müsait gönüllü konumunu anonim kullanıcı okuyamaz', () async {
+      await volunteer.create('volunteer_presence/vol1', {
+        'available': true,
+        'updatedAt': now,
+        'approxLatitude': 39.9010,
+        'approxLongitude': 32.8605,
+      });
+      expect(await anon.get('volunteer_presence/vol1'), denied);
+      expect(await student.get('volunteer_presence/vol1'), allowed);
     });
   });
 }

@@ -1,6 +1,7 @@
 import 'package:engelsiz_kampus/backend/auth/access_policy.dart';
 import 'package:engelsiz_kampus/backend/backend_providers.dart';
 import 'package:engelsiz_kampus/backend/help/approximate_area.dart';
+import 'package:engelsiz_kampus/backend/help/help_escalation.dart';
 import 'package:engelsiz_kampus/backend/help/help_eta.dart';
 import 'package:engelsiz_kampus/backend/help/help_service.dart';
 import 'package:engelsiz_kampus/backend/help/help_session.dart';
@@ -185,7 +186,9 @@ void main() {
       await help.create(request('h1'));
       await help.create(request('h2'));
       await help.accept('h2', 'vol1');
-      expect((await help.watchOpen().first).map((r) => r.id), ['h1']);
+      expect((await help.watchOfferedTo('vol1').first).map((r) => r.id), [
+        'h1',
+      ]);
       expect((await help.watchAcceptedBy('vol1').first).map((r) => r.id), [
         'h2',
       ]);
@@ -225,11 +228,13 @@ void main() {
   group('Talep sahibi oturumu', () {
     late ProviderContainer c;
     late FakeSpeechEngine speech;
+    var config = const HelpEscalationConfig();
     late SimulatedLocationService location;
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
       speech = FakeSpeechEngine();
+      config = const HelpEscalationConfig();
       location = SimulatedLocationService(initialFix: fixAt(square));
       c = ProviderContainer(
         overrides: [
@@ -238,6 +243,7 @@ void main() {
           ),
           campusGraphJsonProvider.overrideWith((ref) async => demoGraphJson),
           locationServiceProvider.overrideWithValue(location),
+          helpEscalationConfigProvider.overrideWith((ref) => config),
           ttsServiceProvider.overrideWithValue(TtsService(speech)),
           hapticServiceProvider.overrideWithValue(
             HapticService(FakeVibrator()),
@@ -274,15 +280,16 @@ void main() {
       await pumpEventQueue();
       expect(
         speech.spoken.last,
-        helpStatusMessage(HelpStatus.open, demo: true),
+        helpStageAnnouncement(HelpStage.nearby, demo: true),
       );
 
-      await c.read(helpServiceProvider).accept(id, 'demo-gonullu');
+      final volunteer = local.helpRequests[id]!.targetUids.first;
+      await c.read(helpServiceProvider).accept(id, volunteer);
       await pumpEventQueue();
       expect(c.read(helpSessionProvider).request!.status, HelpStatus.accepted);
       expect(c.read(helpSessionProvider).sharingLocation, isTrue);
       final shared = local.helpLocations[id]!;
-      expect(shared.volunteerUid, 'demo-gonullu');
+      expect(shared.volunteerUid, volunteer);
       expect(shared.latitude, square.latitude);
       // Demo modu: gerçek kabul izlenimi verilmez.
       expect(
@@ -300,8 +307,9 @@ void main() {
     test('iptal edilince konum silinir', () async {
       final session = c.read(helpSessionProvider.notifier);
       await session.start(HelpType.guidance);
-      final id = c.read(helpSessionProvider).request!.id;
-      await c.read(helpServiceProvider).accept(id, 'demo-gonullu');
+      final request = c.read(helpSessionProvider).request!;
+      final id = request.id;
+      await c.read(helpServiceProvider).accept(id, request.targetUids.first);
       await pumpEventQueue();
       expect(c.read(localBackendProvider).helpLocations[id], isNotNull);
       await session.cancel();
@@ -314,9 +322,11 @@ void main() {
     });
 
     test('gönüllü bulunamazsa süresi dolar; "yolda" denmez', () async {
-      final old = HelpSession.noVolunteerTimeout;
-      HelpSession.noVolunteerTimeout = const Duration(milliseconds: 50);
-      addTearDown(() => HelpSession.noVolunteerTimeout = old);
+      config = const HelpEscalationConfig(
+        nearbyStageDuration: Duration(milliseconds: 10),
+        allStageDuration: Duration(milliseconds: 20),
+        requestTimeout: Duration(milliseconds: 50),
+      );
 
       await c.read(helpSessionProvider.notifier).start(HelpType.other);
       await Future<void>.delayed(const Duration(milliseconds: 120));

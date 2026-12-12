@@ -13,6 +13,8 @@ import '../backend_mode.dart';
 import '../backend_providers.dart';
 import '../models/help_request.dart';
 import 'approximate_area.dart';
+import 'help_escalation.dart';
+import 'staff_notifier.dart';
 
 /// Talep sahibinin ekranda göreceği ve duyacağı durum cümlesi.
 ///
@@ -93,17 +95,39 @@ class HelpSessionState {
 /// Talep sahibinin tarafı: talebi oluşturur, durumunu izler; talep kabul
 /// edilince kesin konumu YALNIZCA kabul eden gönüllüyle paylaşmaya başlar,
 /// yardım bitince veya iptalde paylaşımı durdurur ve konum belgesini siler.
+///
+/// Kademeli destek (sunucu kodu olmadığı için talep sahibinin telefonu
+/// yürütür; süreler [helpEscalationConfigProvider]'dan):
+/// 1. Talep en yakın 2-3 müsait gönüllüye gider ([HelpStage.nearby]).
+///    Biri "müsait değilim" derse sıradaki en yakın gönüllü eklenir;
+///    sorulacak kimse kalmazsa hemen 2. aşamaya geçilir.
+/// 2. Süre dolarsa tüm müsait gönüllülere gider ([HelpStage.all]).
+///    Hepsi "müsait değilim" derse hemen 3. aşamaya geçilir.
+/// 3. Süre dolarsa sorumlu birime haber verilir ([HelpStage.staff]);
+///    talep gönüllülere açık kalır.
+/// Her aşama talep sahibine sesli söylenir.
 class HelpSession extends Notifier<HelpSessionState> {
-  /// Bu sürede kimse kabul etmezse talep "süresi doldu" olur.
-  static Duration noVolunteerTimeout = const Duration(minutes: 10);
-
   /// Kesin konum en fazla bu sıklıkta güncellenir.
   static const shareInterval = Duration(seconds: 15);
 
   StreamSubscription<HelpRequest?>? _requestSub;
   StreamSubscription<LocationFix>? _fixSub;
   Timer? _expireTimer;
+  Timer? _stageTimer;
   DateTime? _lastShared;
+
+  /// En yakın gönüllüler bu noktaya göre sıralanır (yalnızca bu telefonda
+  /// tutulur, hiçbir yere yazılmaz).
+  double? _rankLatitude;
+  double? _rankLongitude;
+
+  /// Bir sonraki aşama duyurusu "müsait gönüllü yok" diye mi başlasın?
+  bool _noVolunteersNote = false;
+
+  /// Aşama değişiklikleri sırayla yapılır (aynı anda iki güncelleme olmaz).
+  Future<void> _escalation = Future.value();
+
+  HelpEscalationConfig get _config => ref.read(helpEscalationConfigProvider);
 
   @override
   HelpSessionState build() {
@@ -135,7 +159,12 @@ class HelpSession extends Notifier<HelpSessionState> {
     final graph = ref.read(campusGraphProvider).requireValue;
     final area = approximateArea(graph, fix?.point);
     final help = ref.read(helpServiceProvider);
-    final request = HelpRequest(
+    _rankLatitude = fix?.point.latitude ?? area.latitude;
+    _rankLongitude = fix?.point.longitude ?? area.longitude;
+    final nearest = await _rank(exclude: {user.uid});
+    final targets = nearest.take(_config.nearbyCount).toList();
+    final now = DateTime.now();
+    var request = HelpRequest(
       id: help.newId(),
       requesterUid: user.uid,
       type: type,
@@ -144,9 +173,17 @@ class HelpSession extends Notifier<HelpSessionState> {
       areaLabel: area.label,
       approxLatitude: area.latitude,
       approxLongitude: area.longitude,
-      createdAt: DateTime.now(),
+      createdAt: now,
+      // Müsait gönüllü yoksa doğrudan sorumlu birime haber verilir.
+      stage: targets.isEmpty ? HelpStage.staff : HelpStage.nearby,
+      targetUids: targets,
+      stageStartedAt: now,
+      staffNotifiedAt: targets.isEmpty ? now : null,
     );
     await help.create(request);
+    if (targets.isEmpty) {
+      await ref.read(staffNotifierProvider).notify(request);
+    }
     state = HelpSessionState(
       request: request,
       note: fix == null
@@ -155,22 +192,170 @@ class HelpSession extends Notifier<HelpSessionState> {
           : null,
     );
     _say(
-      helpStatusMessage(HelpStatus.open, demo: _demo),
+      helpStageAnnouncement(
+        request.stage,
+        demo: _demo,
+        staffIsDemo: ref.read(staffNotifierProvider).isDemo,
+        noVolunteers: targets.isEmpty,
+      ),
       haptic: HapticPattern.general,
     );
 
     _requestSub = help.watch(request.id).listen(_onUpdate);
-    _expireTimer = Timer(noVolunteerTimeout, _expireIfStillOpen);
+    _expireTimer = Timer(_config.requestTimeout, _expireIfStillOpen);
+    if (request.stage == HelpStage.nearby) {
+      _stageTimer = Timer(_config.nearbyStageDuration, _toAllStage);
+    }
+  }
+
+  /// Müsait gönüllüler, en yakından uzağa.
+  Future<List<String>> _rank({Set<String> exclude = const {}}) async {
+    List<VolunteerPresence> available;
+    try {
+      available = await ref.read(authServiceProvider).availableVolunteers();
+    } catch (e) {
+      debugPrint('Müsait gönüllüler okunamadı: $e');
+      available = const [];
+    }
+    return rankVolunteers(
+      available,
+      latitude: _rankLatitude,
+      longitude: _rankLongitude,
+      exclude: exclude,
+    );
+  }
+
+  void _serial(Future<void> Function() step) {
+    _escalation = _escalation.then((_) => step()).catchError((Object e) {
+      debugPrint('Kademeli destek adımı başarısız: $e');
+    });
+  }
+
+  HelpRequest? get _openRequest {
+    final request = state.request;
+    return request != null && request.status == HelpStatus.open
+        ? request
+        : null;
+  }
+
+  void _toAllStage() => _serial(() async {
+    final request = _openRequest;
+    if (request == null || request.stage != HelpStage.nearby) return;
+    final everyone = await _rank(
+      exclude: {request.requesterUid, ...request.declinedBy},
+    );
+    if (everyone.isEmpty) {
+      // Sorulacak kimse kalmadı: doğrudan birime.
+      _noVolunteersNote = true;
+      await _notifyStaff(request);
+      return;
+    }
+    await ref
+        .read(helpServiceProvider)
+        .updateStage(request.id, stage: HelpStage.all);
+  });
+
+  void _toStaffStage() => _serial(() async {
+    final request = _openRequest;
+    if (request == null || request.stage == HelpStage.staff) return;
+    await _notifyStaff(request);
+  });
+
+  Future<void> _notifyStaff(HelpRequest request) async {
+    final now = DateTime.now();
+    await ref.read(staffNotifierProvider).notify(request);
+    await ref
+        .read(helpServiceProvider)
+        .updateStage(request.id, stage: HelpStage.staff, staffNotifiedAt: now);
+  }
+
+  /// Bir gönüllü "müsait değilim" dedi: talep sıradakine geçer.
+  void _onDeclined(HelpRequest request) => _serial(() async {
+    final current = _openRequest;
+    if (current == null) return;
+    switch (current.stage) {
+      case HelpStage.nearby:
+        final pending = current.pendingTargets;
+        final missing = _config.nearbyCount - pending.length;
+        final next = missing <= 0
+            ? const <String>[]
+            : (await _rank(
+                exclude: {
+                  current.requesterUid,
+                  ...current.declinedBy,
+                  ...current.targetUids,
+                },
+              )).take(missing).toList();
+        if (next.isNotEmpty) {
+          _say(helpNextVolunteerAnnouncement(demo: _demo));
+          await ref
+              .read(helpServiceProvider)
+              .updateStage(
+                current.id,
+                stage: HelpStage.nearby,
+                targetUids: [...current.targetUids, ...next],
+              );
+        } else if (pending.isEmpty) {
+          _stageTimer?.cancel();
+          _noVolunteersNote = false;
+          final everyone = await _rank(
+            exclude: {current.requesterUid, ...current.declinedBy},
+          );
+          if (everyone.isEmpty) {
+            _noVolunteersNote = true;
+            await _notifyStaff(current);
+          } else {
+            await ref
+                .read(helpServiceProvider)
+                .updateStage(current.id, stage: HelpStage.all);
+          }
+        }
+      case HelpStage.all:
+        final remaining = await _rank(
+          exclude: {current.requesterUid, ...current.declinedBy},
+        );
+        if (remaining.isEmpty) {
+          _stageTimer?.cancel();
+          await _notifyStaff(current);
+        }
+      case HelpStage.staff:
+        break;
+    }
+  });
+
+  /// Aşama değişti: sesli bildir ve sıradaki aşamanın süresini başlat.
+  void _onStageChanged(HelpRequest request) {
+    _stageTimer?.cancel();
+    if (request.stage == HelpStage.all) {
+      _stageTimer = Timer(_config.allStageDuration, _toStaffStage);
+    }
+    _say(
+      helpStageAnnouncement(
+        request.stage,
+        demo: _demo,
+        staffIsDemo: ref.read(staffNotifierProvider).isDemo,
+        noVolunteers: _noVolunteersNote,
+      ),
+      haptic: HapticPattern.general,
+    );
+    _noVolunteersNote = false;
   }
 
   void _onUpdate(HelpRequest? request) {
     if (request == null) return;
-    final previous = state.request?.status;
+    final previousRequest = state.request;
+    final previous = previousRequest?.status;
     state = HelpSessionState(
       request: request,
       sharingLocation: state.sharingLocation,
       note: state.note,
     );
+    if (request.status == HelpStatus.open && previousRequest != null) {
+      if (request.stage != previousRequest.stage) _onStageChanged(request);
+      if (request.declinedBy.length > previousRequest.declinedBy.length) {
+        _onDeclined(request);
+      }
+    }
     if (previous != request.status && request.status != HelpStatus.open) {
       _say(
         helpStatusSentence(request, demo: _demo),
@@ -179,6 +364,7 @@ class HelpSession extends Notifier<HelpSessionState> {
             : HapticPattern.general,
       );
     }
+    if (request.status != HelpStatus.open) _stageTimer?.cancel();
     if (request.status == HelpStatus.accepted && _fixSub == null) {
       _expireTimer?.cancel();
       _startSharing(request);
@@ -236,6 +422,7 @@ class HelpSession extends Notifier<HelpSessionState> {
     _fixSub?.cancel();
     _fixSub = null;
     _expireTimer?.cancel();
+    _stageTimer?.cancel();
     if (state.sharingLocation) {
       state = HelpSessionState(request: state.request, note: state.note);
     }
@@ -274,6 +461,7 @@ class HelpSession extends Notifier<HelpSessionState> {
     _fixSub?.cancel();
     _fixSub = null;
     _expireTimer?.cancel();
+    _stageTimer?.cancel();
   }
 }
 

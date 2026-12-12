@@ -384,6 +384,12 @@ void main() {
           findsOneWidget,
         );
         await tapText(tester, 'Müsaitim');
+        // Kademeli destek: talep önce talep anında müsait olan en yakın
+        // gönüllülere soruldu; sonradan müsait olan gönüllü henüz görmez.
+        expect(find.text('Bekleyen talep yok.'), findsOneWidget);
+        // 60 saniye sonra tüm müsait gönüllülere açılır.
+        await tester.pump(const Duration(seconds: 61));
+        await tester.pumpAndSettle();
         expect(
           find.textContaining(RegExp(r'Yaklaşık bölge: .* civarı')),
           findsOneWidget,

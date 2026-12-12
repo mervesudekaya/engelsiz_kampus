@@ -10,6 +10,10 @@ enum AcceptOutcome {
 
   /// Başka bir gönüllü daha önce kabul etti ya da talep kapandı.
   alreadyTaken,
+
+  /// Talep bu gönüllüye sorulmadı (yakın aşamasında başkalarına soruluyor)
+  /// ya da gönüllü daha önce "müsait değilim" dedi.
+  notOffered,
   notFound,
 }
 
@@ -20,14 +24,30 @@ abstract class HelpService {
   Future<void> create(HelpRequest request);
   Stream<HelpRequest?> watch(String id);
 
-  /// Gönüllü: açık talepler (yalnızca yaklaşık bölge içerir).
-  Stream<List<HelpRequest>> watchOpen();
+  /// Gönüllü: bu gönüllüye sorulan açık talepler (yalnızca yaklaşık bölge
+  /// içerir). Yakın aşamasında yalnızca sorulan gönüllüler görür;
+  /// "müsait değilim" diyene bir daha gösterilmez.
+  Stream<List<HelpRequest>> watchOfferedTo(String volunteerUid);
+
+  /// Gönüllü: "Şu an müsait değilim". Talep sahibinin oturumu sıradaki
+  /// gönüllüye geçer.
+  Future<void> decline(String requestId, String volunteerUid);
+
+  /// Talep sahibi: kademeli destekte aşamayı ilerletir. Talep artık açık
+  /// değilse (kabul edildi / kapandı) hiçbir şey yapmaz.
+  Future<void> updateStage(
+    String requestId, {
+    required HelpStage stage,
+    List<String>? targetUids,
+    DateTime? staffNotifiedAt,
+  });
 
   /// Gönüllü: kendi kabul ettiği, sürmekte olan talepler.
   Stream<List<HelpRequest>> watchAcceptedBy(String volunteerUid);
 
   /// Talebi kabul eder. İki gönüllü aynı anda basarsa yalnızca biri
-  /// kabul eder (Firestore transaction + kural).
+  /// kabul eder (Firestore transaction + kural). Talep bu gönüllüye
+  /// sorulmadıysa [AcceptOutcome.notOffered].
   ///
   /// [volunteerName] gönüllünün yalnızca adı, [etaMinutes] gönüllünün
   /// konumundan tahmini varış süresi; ikisi de talep sahibine söylenir.
@@ -76,14 +96,54 @@ class FirebaseHelpService implements HelpService {
       .map((s) => s.exists ? HelpRequest.fromFirestore(s.id, s.data()!) : null);
 
   @override
-  Stream<List<HelpRequest>> watchOpen() => _requests
+  Stream<List<HelpRequest>> watchOfferedTo(String volunteerUid) => _requests
       .where('status', isEqualTo: HelpStatus.open.name)
       .snapshots()
       .map(
         (s) => _byDate(
-          s.docs.map((d) => HelpRequest.fromFirestore(d.id, d.data())),
+          s.docs
+              .map((d) => HelpRequest.fromFirestore(d.id, d.data()))
+              .where((r) => r.isOfferedTo(volunteerUid)),
         ),
       );
+
+  @override
+  Future<void> decline(String requestId, String volunteerUid) async {
+    final ref = _requests.doc(requestId);
+    await _db.runTransaction((tx) async {
+      final snap = await tx.get(ref);
+      if (!snap.exists) return;
+      final request = HelpRequest.fromFirestore(snap.id, snap.data()!);
+      if (request.status != HelpStatus.open ||
+          request.declinedBy.contains(volunteerUid)) {
+        return;
+      }
+      tx.update(ref, {
+        'declinedBy': [...request.declinedBy, volunteerUid],
+      });
+    });
+  }
+
+  @override
+  Future<void> updateStage(
+    String requestId, {
+    required HelpStage stage,
+    List<String>? targetUids,
+    DateTime? staffNotifiedAt,
+  }) async {
+    final ref = _requests.doc(requestId);
+    await _db.runTransaction((tx) async {
+      final snap = await tx.get(ref);
+      if (!snap.exists) return;
+      if (snap.data()!['status'] != HelpStatus.open.name) return;
+      tx.update(ref, {
+        'stage': stage.name,
+        'targetUids': ?targetUids,
+        'stageStartedAt': _now(),
+        'staffNotifiedAt': ?staffNotifiedAt,
+      });
+    });
+  }
 
   @override
   Stream<List<HelpRequest>> watchAcceptedBy(String volunteerUid) => _requests
@@ -113,6 +173,7 @@ class FirebaseHelpService implements HelpService {
         if (request.status != HelpStatus.open) {
           return AcceptOutcome.alreadyTaken;
         }
+        if (!request.isOfferedTo(volunteerUid)) return AcceptOutcome.notOffered;
         tx.update(ref, {
           'status': HelpStatus.accepted.name,
           'acceptedBy': volunteerUid,
@@ -181,9 +242,44 @@ class LocalHelpService implements HelpService {
   Stream<HelpRequest?> watch(String id) => requests.watch((m) => m[id]);
 
   @override
-  Stream<List<HelpRequest>> watchOpen() => requests.watch(
-    (m) => _byDate(m.values.where((r) => r.status == HelpStatus.open)),
-  );
+  Stream<List<HelpRequest>> watchOfferedTo(String volunteerUid) =>
+      requests.watch(
+        (m) => _byDate(m.values.where((r) => r.isOfferedTo(volunteerUid))),
+      );
+
+  @override
+  Future<void> decline(String requestId, String volunteerUid) async {
+    final request = requests[requestId];
+    if (request == null ||
+        request.status != HelpStatus.open ||
+        request.declinedBy.contains(volunteerUid)) {
+      return;
+    }
+    requests.put(
+      requestId,
+      request.copyWith(declinedBy: [...request.declinedBy, volunteerUid]),
+    );
+  }
+
+  @override
+  Future<void> updateStage(
+    String requestId, {
+    required HelpStage stage,
+    List<String>? targetUids,
+    DateTime? staffNotifiedAt,
+  }) async {
+    final request = requests[requestId];
+    if (request == null || request.status != HelpStatus.open) return;
+    requests.put(
+      requestId,
+      request.copyWith(
+        stage: stage,
+        targetUids: targetUids,
+        stageStartedAt: _now(),
+        staffNotifiedAt: staffNotifiedAt,
+      ),
+    );
+  }
 
   @override
   Stream<List<HelpRequest>> watchAcceptedBy(String volunteerUid) =>
@@ -209,6 +305,7 @@ class LocalHelpService implements HelpService {
         request.requesterUid == volunteerUid) {
       return AcceptOutcome.alreadyTaken;
     }
+    if (!request.isOfferedTo(volunteerUid)) return AcceptOutcome.notOffered;
     requests.put(
       requestId,
       request.copyWith(

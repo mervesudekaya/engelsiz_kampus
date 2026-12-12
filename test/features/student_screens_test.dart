@@ -1,4 +1,5 @@
 import 'package:engelsiz_kampus/app.dart';
+import 'package:engelsiz_kampus/backend/help/help_escalation.dart';
 import 'package:engelsiz_kampus/backend/backend_providers.dart';
 import 'package:engelsiz_kampus/backend/help/help_session.dart';
 import 'package:engelsiz_kampus/backend/models/help_request.dart';
@@ -14,6 +15,7 @@ import 'package:engelsiz_kampus/features/help/help_request_screen.dart';
 import 'package:engelsiz_kampus/features/home/home_providers.dart';
 import 'package:engelsiz_kampus/features/report/report_screen.dart';
 import 'package:engelsiz_kampus/features/route_comparison/route_plan.dart';
+import 'package:engelsiz_kampus/features/help/safety_call_button.dart';
 import 'package:engelsiz_kampus/features/student/route_found_screen.dart';
 import 'package:engelsiz_kampus/features/student/student_home_screen.dart';
 import 'package:engelsiz_kampus/features/student/voice_destination_screen.dart';
@@ -577,8 +579,9 @@ void main() {
         'Bina girişini bulamıyorum',
         'Bana eşlik edilsin',
         'Geri',
+        SafetyCallTexts.demoSemantics,
       ]);
-      expect(interactiveLabels(tester), hasLength(5));
+      expect(interactiveLabels(tester), hasLength(6));
 
       await tap(tester, 'Kayboldum');
       final local = containerOf(tester).read(localBackendProvider);
@@ -590,29 +593,33 @@ void main() {
         'Evet, yardım iste',
         'Vazgeç',
         'Geri',
+        SafetyCallTexts.demoSemantics,
       ]);
       expect(local.helpRequests.values, isEmpty);
 
       await tap(tester, 'Evet, yardım iste');
       final request = local.helpRequests.values.single;
       expect(request.type, HelpType.lost);
+      // Kademeli destek: önce yakındaki gönüllülere sorulur.
+      expect(request.stage, HelpStage.nearby);
       expect(
         speech.spoken.last,
-        helpStatusMessage(HelpStatus.open, demo: true),
+        helpStageAnnouncement(HelpStage.nearby, demo: true),
       );
       expect(
         find.text(helpStatusMessage(HelpStatus.open, demo: true)),
         findsOneWidget,
       );
       expect(find.text('Talebi İptal Et'), findsOneWidget);
-      expect(interactiveLabels(tester).length, lessThanOrEqualTo(5));
+      expect(find.text(SafetyCallTexts.label), findsOneWidget);
 
-      // Gerçek bir gönüllü (kendi konumundan süre hesaplayarak) kabul eder.
+      // Talebin sorulduğu gönüllülerden biri (kendi konumundan süre
+      // hesaplayarak) kabul eder.
       await containerOf(tester)
           .read(helpServiceProvider)
           .accept(
             request.id,
-            'gonullu-1',
+            request.targetUids.first,
             volunteerName: 'Ayşe',
             etaMinutes: 3,
           );
@@ -666,7 +673,7 @@ void main() {
       await tap(tester, 'Evet, yardım iste');
       expect(
         announcements.last,
-        helpStatusMessage(HelpStatus.open, demo: true),
+        helpStageAnnouncement(HelpStage.nearby, demo: true),
       );
       expect(speech.spoken, isEmpty);
     });
@@ -882,7 +889,12 @@ void main() {
         );
         final order = readingOrder(tester);
         expect(order.first, banner);
-        if (name != 'ana ekran') {
+        if (name.startsWith('yardım')) {
+          // Yardım ekranlarında altta sabit "Güvenliği Ara": kaydırılan
+          // alandan (amaç, içerik, Geri) sonra okunur.
+          expect(order.last, SafetyCallTexts.demoSemantics);
+          expect(order[order.length - 2], 'Geri', reason: order.join(' | '));
+        } else if (name != 'ana ekran') {
           expect(order.last, 'Geri', reason: order.join(' | '));
         }
         expect(smallTargets(tester), isEmpty);
@@ -890,10 +902,14 @@ void main() {
           // En fazla 5 ana öğe: beş büyük düğme (+ küçük "Ayarlar").
           expect(find.byType(BigButton), findsNWidgets(5));
         } else if (name != 'engel bildir' && name != 'hedef listesi') {
+          // Sabit "Güvenliği Ara" ana öğe sayılmaz.
+          final labels = interactiveLabels(tester)
+              .where((l) => l != SafetyCallTexts.demoSemantics)
+              .toList();
           expect(
-            interactiveLabels(tester).length,
+            labels.length,
             lessThanOrEqualTo(5),
-            reason: interactiveLabels(tester).join(' | '),
+            reason: labels.join(' | '),
           );
         }
         semantics.dispose();

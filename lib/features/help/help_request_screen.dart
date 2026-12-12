@@ -5,12 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../backend/auth/auth_service.dart';
 import '../../backend/backend_mode.dart';
 import '../../backend/backend_providers.dart';
+import '../../backend/help/help_escalation.dart';
 import '../../backend/help/help_session.dart';
 import '../../backend/models/app_user.dart';
 import '../../backend/models/help_request.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/services/announcer.dart';
 import '../../core/widgets/simple_page.dart';
+import 'safety_call_button.dart';
 
 /// 2. adımdaki onay sorusu.
 const helpConsentQuestion =
@@ -30,7 +32,8 @@ IconData helpTypeIcon(HelpType type) => switch (type) {
 /// 2. Konum onayı: "Evet, yardım iste" / "Vazgeç"
 /// 3. Durum: sesli okunur, her değişiklikte sesli bildirilir; en altta
 ///    "Talebi İptal Et".
-/// Etkin bir talep varsa doğrudan 3. adım açılır.
+/// Etkin bir talep varsa doğrudan 3. adım açılır. Her adımda altta büyük
+/// "Güvenliği Ara" düğmesi durur.
 class HelpRequestScreen extends ConsumerStatefulWidget {
   const HelpRequestScreen({super.key});
 
@@ -78,6 +81,7 @@ class _HelpRequestScreenState extends ConsumerState<HelpRequestScreen> {
 
   Widget _typeStep() => SimplePage(
     title: 'Ne tür yardım istiyorsun?',
+    pinned: const SafetyCallButton(),
     children: [
       Expanded(
         child: BigButtonColumn(
@@ -105,6 +109,7 @@ class _HelpRequestScreenState extends ConsumerState<HelpRequestScreen> {
       child: SimplePage(
         title: helpConsentQuestion,
         onBack: () => setState(() => _type = null),
+        pinned: const SafetyCallButton(),
         subtitle: Text(
           [
             'Yardım türü: ${type.label}.',
@@ -154,6 +159,7 @@ class _StatusStep extends ConsumerWidget {
     final controller = ref.read(helpSessionProvider.notifier);
     final demo = ref.watch(backendModeProvider).isDemo;
     final note = session.note;
+    final demoVolunteer = demo ? _demoVolunteerFor(request, ref) : null;
 
     final buttons = <Widget>[
       if (status == HelpStatus.accepted)
@@ -163,7 +169,7 @@ class _StatusStep extends ConsumerWidget {
           tone: BigButtonTone.hero,
           onPressed: controller.complete,
         ),
-      if (demo && status == HelpStatus.open)
+      if (demo && status == HelpStatus.open && demoVolunteer != null) ...[
         BigButton(
           label: 'Demo: bir gönüllü kabul etsin',
           icon: Icons.science_outlined,
@@ -171,12 +177,18 @@ class _StatusStep extends ConsumerWidget {
               'Demo: bir gönüllü kabul etsin. Gerçek bir gönüllüye gitmez.',
           onPressed: () => ref
               .read(helpServiceProvider)
-              .accept(
-                request.id,
-                DemoAuthService.demoUids[UserRole.volunteer]!,
-                volunteerName: 'Demo gönüllü',
-              ),
+              .accept(request.id, demoVolunteer, volunteerName: 'Demo gönüllü'),
         ),
+        BigButton(
+          label: 'Demo: gönüllü "müsait değilim" desin',
+          icon: Icons.science_outlined,
+          semanticsLabel:
+              'Demo: bir gönüllü müsait değilim desin. Talep sıradakine '
+              'geçer.',
+          onPressed: () =>
+              ref.read(helpServiceProvider).decline(request.id, demoVolunteer),
+        ),
+      ],
       if (status == HelpStatus.expired)
         BigButton(
           label: 'Yeniden Dene',
@@ -205,8 +217,14 @@ class _StatusStep extends ConsumerWidget {
     return SimplePage(
       title: helpStatusSentence(request, demo: demo),
       onBack: onLeave,
+      pinned: const SafetyCallButton(),
       subtitle: Text(
-        ['Yardım türü: ${request.type.label}.', ?note].join(' '),
+        [
+          'Yardım türü: ${request.type.label}.',
+          if (status == HelpStatus.open)
+            helpStageLine(request.stage, demo: demo),
+          ?note,
+        ].join(' '),
         style: Theme.of(context).textTheme.titleMedium,
       ),
       children: [
@@ -215,4 +233,11 @@ class _StatusStep extends ConsumerWidget {
       ],
     );
   }
+
+  static String? _demoVolunteerFor(HelpRequest request, WidgetRef ref) =>
+      demoVolunteerFor(
+        request,
+        demoVolunteerUid: DemoAuthService.demoUids[UserRole.volunteer]!,
+        simulated: ref.read(demoSimulatedVolunteersProvider),
+      );
 }

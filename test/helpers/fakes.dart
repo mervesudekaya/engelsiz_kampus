@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:engelsiz_kampus/backend/auth/access_policy.dart';
 import 'package:engelsiz_kampus/backend/auth/auth_service.dart';
 import 'package:engelsiz_kampus/backend/models/app_user.dart';
+import 'package:engelsiz_kampus/backend/models/help_request.dart';
 import 'package:engelsiz_kampus/core/services/screen_awake.dart';
 import 'package:engelsiz_kampus/core/services/speech_recognizer.dart';
 import 'package:engelsiz_kampus/guidance/haptic_service.dart';
@@ -180,7 +181,14 @@ class FixedUserAuthService implements AuthService {
   Future<void> signOut() async => user = null;
 
   @override
-  Future<void> setAvailable(bool value) async {}
+  Future<void> setAvailable(
+    bool value, {
+    double? latitude,
+    double? longitude,
+  }) async {}
+
+  @override
+  Future<List<VolunteerPresence>> availableVolunteers() async => const [];
 
   @override
   Stream<VolunteerAvailability> watchAvailableVolunteers() =>

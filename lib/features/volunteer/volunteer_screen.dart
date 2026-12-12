@@ -2,8 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../backend/auth/access_policy.dart';
-import '../account/access_denied_view.dart';
-
 import '../../backend/backend_mode.dart';
 import '../../backend/backend_providers.dart';
 import '../../backend/help/help_eta.dart';
@@ -16,6 +14,7 @@ import '../../core/widgets/status_line.dart';
 import '../../guidance/where_am_i.dart';
 import '../../location/geo_utils.dart';
 import '../../location/location_service.dart';
+import '../account/access_denied_view.dart';
 
 String _ago(DateTime t) {
   final minutes = DateTime.now().difference(t).inMinutes;
@@ -24,9 +23,12 @@ String _ago(DateTime t) {
   return '${minutes ~/ 60} saat önce';
 }
 
-final _openRequestsProvider = StreamProvider.autoDispose<List<HelpRequest>>(
-  (ref) => ref.watch(helpServiceProvider).watchOpen(),
-);
+/// Bu gönüllüye sorulan açık talepler (kademeli destek: yakın aşamasında
+/// yalnızca en yakın gönüllüler görür).
+final _offeredRequestsProvider = StreamProvider.autoDispose
+    .family<List<HelpRequest>, String>(
+      (ref, uid) => ref.watch(helpServiceProvider).watchOfferedTo(uid),
+    );
 
 final _myAcceptedProvider = StreamProvider.autoDispose
     .family<List<HelpRequest>, String>(
@@ -77,7 +79,16 @@ class _VolunteerBodyState extends ConsumerState<_VolunteerBody> {
   Future<void> _setAvailable(bool value) async {
     final push = ref.read(pushServiceProvider);
     try {
-      await ref.read(authServiceProvider).setAvailable(value);
+      // Kademeli destek en yakın gönüllüleri seçebilsin diye yaklaşık
+      // (~50 m) konum; kesin konum yazılmaz.
+      final fix = value ? ref.read(locationServiceProvider).lastFix : null;
+      await ref
+          .read(authServiceProvider)
+          .setAvailable(
+            value,
+            latitude: fix?.point.latitude,
+            longitude: fix?.point.longitude,
+          );
       if (value) {
         final ok = await push.registerVolunteer(widget.user.uid);
         if (!ok && mounted) {
@@ -124,9 +135,22 @@ class _VolunteerBodyState extends ConsumerState<_VolunteerBody> {
               'paylaşıldığında aşağıda görünecek.',
         AcceptOutcome.alreadyTaken =>
           'Bu talep başka bir gönüllü tarafından alındı ya da kapandı.',
+        AcceptOutcome.notOffered =>
+          'Bu talep şu an başka gönüllülere soruluyor.',
         AcceptOutcome.notFound => 'Talep bulunamadı.',
       },
     );
+  }
+
+  Future<void> _decline(HelpRequest request) async {
+    await ref.read(helpServiceProvider).decline(request.id, widget.user.uid);
+    if (mounted) {
+      setState(
+        () => _message =
+            'Tamam, talep sıradaki gönüllüye geçiyor. Sana bir daha '
+            'gösterilmeyecek.',
+      );
+    }
   }
 
   @override
@@ -185,7 +209,7 @@ class _VolunteerBodyState extends ConsumerState<_VolunteerBody> {
             text: 'Talepleri görmek için "Müsaitim"i aç.',
           )
         else
-          ...switch (ref.watch(_openRequestsProvider)) {
+          ...switch (ref.watch(_offeredRequestsProvider(user.uid))) {
             AsyncData(:final value) when value.isEmpty => [
               const StatusLine(
                 kind: StatusKind.good,
@@ -213,6 +237,14 @@ class _VolunteerBodyState extends ConsumerState<_VolunteerBody> {
                         ),
                         if (r.note != null)
                           Text('“${r.note}”', style: theme.textTheme.bodyLarge),
+                        if (r.stage == HelpStage.nearby)
+                          const StatusLine(
+                            kind: StatusKind.info,
+                            icon: Icons.near_me_outlined,
+                            text:
+                                'Yakında olduğun için önce sana ve birkaç '
+                                'gönüllüye soruldu.',
+                          ),
                         const SizedBox(height: 8),
                         FilledButton(
                           onPressed: r.requesterUid == user.uid
@@ -230,6 +262,21 @@ class _VolunteerBodyState extends ConsumerState<_VolunteerBody> {
                                 '${r.areaLabel}: kabul et',
                           ),
                         ),
+                        if (r.requesterUid != user.uid) ...[
+                          const SizedBox(height: 8),
+                          OutlinedButton(
+                            onPressed: () => _decline(r),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(56),
+                            ),
+                            child: Text(
+                              'Şu an müsait değilim',
+                              semanticsLabel:
+                                  '${r.type.label}, ${r.areaLabel}: şu an '
+                                  'müsait değilim, sıradaki gönüllüye geçsin',
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

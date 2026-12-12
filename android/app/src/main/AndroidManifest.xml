@@ -59,6 +59,12 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- "Güvenliği Ara": url_launcher tel: bağlantısıyla arama ekranını açar
+             (CALL_PHONE izni gerekmez; aramayı kullanıcı başlatır). -->
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+            <data android:scheme="tel" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

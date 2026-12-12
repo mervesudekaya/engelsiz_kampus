@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../backend/auth/auth_service.dart';
 import '../../backend/backend_mode.dart';
 import '../../backend/backend_providers.dart';
+import '../../backend/help/help_escalation.dart';
 import '../../backend/help/help_session.dart';
 import '../../backend/models/app_user.dart';
 import '../../backend/models/help_request.dart';
@@ -197,6 +198,13 @@ class _RequestTrackingCard extends ConsumerWidget {
     final status = request.status;
     final controller = ref.read(helpSessionProvider.notifier);
     final matched = request.acceptedBy != null;
+    final demoVolunteer = demo
+        ? demoVolunteerFor(
+            request,
+            demoVolunteerUid: DemoAuthService.demoUids[UserRole.volunteer]!,
+            simulated: ref.read(demoSimulatedVolunteersProvider),
+          )
+        : null;
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -276,14 +284,16 @@ class _RequestTrackingCard extends ConsumerWidget {
                   minimumSize: const Size.fromHeight(56),
                 ),
               ),
-              if (demo && status == HelpStatus.open) ...[
+              if (demo &&
+                  status == HelpStatus.open &&
+                  demoVolunteer != null) ...[
                 const SizedBox(height: AppSpace.s1),
                 OutlinedButton.icon(
                   onPressed: () => ref
                       .read(helpServiceProvider)
                       .accept(
                         request.id,
-                        DemoAuthService.demoUids[UserRole.volunteer]!,
+                        demoVolunteer,
                         volunteerName: 'Demo gönüllü',
                       ),
                   icon: const Icon(Icons.science_outlined),
